@@ -19,8 +19,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 //   3. It sends once. approval_email_sent_at is stamped on the order, and a
 //      second call is a no-op rather than a way to mail someone repeatedly.
 //
-// Authentication is the same pair the approval page uses: (order_id,
-// approval_token). verify_jwt is off because the customer is not signed in.
+// Internal-only: called by create-apparel-order after a validated order insert.
+// The public page never calls this function directly.
 //
 // Configuration lives in crf_config, alongside the Stripe webhook secret, so
 // that turning this on is a database change and not a deploy, and so no key
@@ -86,10 +86,11 @@ async function send(apiKey: string, payload: Record<string, unknown>) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) {
     // Log the status, never the key or the body we sent.
-    console.error("send failed", res.status, (await res.text()).slice(0, 300));
+    console.error("send failed", res.status);
     return false;
   }
   return true;
@@ -98,6 +99,10 @@ async function send(apiKey: string, payload: Record<string, unknown>) {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const internalKey = req.headers.get("apikey") ?? "";
+  const expectedKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!expectedKey || internalKey !== expectedKey) return json({ error: "Forbidden" }, 401);
 
   let body: any;
   try {
