@@ -1,0 +1,30 @@
+name: CRF Backend CI
+
+on:
+  push:
+    branches: ["main", "fix/**"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  edge-functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check CRF Edge Functions
+        run: |
+          deno check supabase/functions/create-kit-order/index.ts
+          deno check supabase/functions/create-apparel-order/index.ts
+          deno check supabase/functions/apparel-notify/index.ts
+          deno check supabase/functions/stripe-webhook/index.ts
