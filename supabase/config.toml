@@ -1,16 +1,28 @@
-[project]
-# Replace with your real Supabase project ref (found in Project Settings → General)
-project_id = "<YOUR_SUPABASE_PROJECT_ID>"
+project_id = "ohcclvcjdbftlnyrrzvt"
 
 [functions.build-digital-asset]
-verify_jwt = false   # Called by database webhook (service-role bearer token)
+verify_jwt = false
 
 [functions.fulfill-order]
-verify_jwt = false   # Called by checkout platform webhook
+verify_jwt = false
+
+[functions.create-kit-order]
+verify_jwt = false
 
 [functions.create-apparel-order]
-verify_jwt = false   # Public customer endpoint authenticates and validates in the function
+verify_jwt = false
 
 [functions.apparel-notify]
-verify_jwt = false   # Approval-token-authenticated customer endpoint
+verify_jwt = false
 
+[functions.apparel-approval]
+verify_jwt = false
+
+[functions.admin-orders]
+verify_jwt = false
+
+[functions.kit-download]
+verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false

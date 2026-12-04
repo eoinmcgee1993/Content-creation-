@@ -1,14 +1,15 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-// Stripe webhook receiver for CRF Garage.
-//
-// verify_jwt is disabled because Stripe cannot send a Supabase JWT. This
-// function implements its own authentication instead: every request must carry
-// a valid Stripe-Signature computed with our webhook signing secret. An
-// unsigned or wrongly-signed request is rejected before anything is read.
+// Stripe webhook receiver for CRF Garage. This endpoint accepts only the
+// live $39 USD CRF graphics-kit Payment Link, not other products on the shared
+// Stripe account. Signature verification is performed over the raw body.
 
-const TOLERANCE_SECONDS = 300; // reject events older than 5 minutes (replay guard)
+const TOLERANCE_SECONDS = 300;
+const CRF_PAYMENT_LINK_ID = "plink_1U1cIIF1FdEsYK5EPUNduuUz";
+const CRF_AMOUNT_TOTAL = 3900;
+const CRF_CURRENCY = "usd";
+const ORDER_ID_RE = /^CRF-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i;
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -31,50 +32,41 @@ async function hmacHex(secret: string, payload: string): Promise<string> {
     ["sign"],
   );
   const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
-  return Array.from(new Uint8Array(sig))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Verify a Stripe-Signature header: "t=<ts>,v1=<sig>[,v1=<sig>...]"
 async function verifyStripeSignature(
   rawBody: string,
   header: string | null,
   secret: string,
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   if (!header) return { ok: false, reason: "missing Stripe-Signature header" };
-
   let timestamp = "";
   const provided: string[] = [];
   for (const part of header.split(",")) {
-    const [k, v] = part.split("=", 2).map((x) => x?.trim());
-    if (k === "t") timestamp = v ?? "";
-    else if (k === "v1" && v) provided.push(v);
+    const [key, value] = part.split("=", 2).map((x) => x?.trim());
+    if (key === "t") timestamp = value ?? "";
+    else if (key === "v1" && value) provided.push(value);
   }
-  if (!timestamp || provided.length === 0) {
-    return { ok: false, reason: "malformed Stripe-Signature header" };
-  }
-
+  if (!timestamp || provided.length === 0) return { ok: false, reason: "malformed Stripe-Signature header" };
   const age = Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp));
-  if (!Number.isFinite(age) || age > TOLERANCE_SECONDS) {
-    return { ok: false, reason: "timestamp outside tolerance" };
-  }
-
+  if (!Number.isFinite(age) || age > TOLERANCE_SECONDS) return { ok: false, reason: "timestamp outside tolerance" };
   const expected = await hmacHex(secret, `${timestamp}.${rawBody}`);
-  if (!provided.some((p) => timingSafeEqual(p, expected))) {
-    return { ok: false, reason: "signature mismatch" };
-  }
+  if (!provided.some((value) => timingSafeEqual(value, expected))) return { ok: false, reason: "signature mismatch" };
   return { ok: true };
 }
 
+function response(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
 Deno.serve(async (req: Request) => {
-  if (req.method !== "POST") {
-    return new Response("Method not allowed", { status: 405 });
-  }
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
-  // Read the body exactly as sent: signature is over the raw bytes.
   const rawBody = await req.text();
-
   const { data: cfg, error: cfgErr } = await supabase
     .from("crf_config")
     .select("value")
@@ -82,18 +74,14 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   if (cfgErr || !cfg?.value) {
-    console.error("webhook secret unavailable", cfgErr);
+    console.error("webhook secret unavailable", cfgErr?.message ?? "missing config");
     return new Response("Webhook not configured", { status: 500 });
   }
 
-  const verdict = await verifyStripeSignature(
-    rawBody,
-    req.headers.get("Stripe-Signature"),
-    cfg.value,
-  );
+  const verdict = await verifyStripeSignature(rawBody, req.headers.get("Stripe-Signature"), cfg.value);
   if (!verdict.ok) {
     console.warn("rejected webhook:", verdict.reason);
-    return new Response(`Signature verification failed: ${verdict.reason}`, { status: 400 });
+    return new Response("Signature verification failed", { status: 400 });
   }
 
   let event: any;
@@ -103,50 +91,79 @@ Deno.serve(async (req: Request) => {
     return new Response("Invalid JSON", { status: 400 });
   }
 
-  // Only completed, actually-paid checkouts mark an order paid.
-  if (event?.type !== "checkout.session.completed") {
-    return new Response(JSON.stringify({ ignored: event?.type ?? "unknown" }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
+  if (event?.type !== "checkout.session.completed") return response({ ignored: event?.type ?? "unknown" });
   const session = event?.data?.object ?? {};
-  const orderId = session.client_reference_id;
+  const orderId = typeof session.client_reference_id === "string" ? session.client_reference_id : "";
 
-  if (session.payment_status !== "paid") {
-    return new Response(JSON.stringify({ ignored: "not paid", order: orderId ?? null }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+  // Bind the event to the one configured CRF product and its live price.
+  if (
+    event?.livemode !== true ||
+    session?.livemode !== true ||
+    session?.mode !== "payment" ||
+    session?.payment_link !== CRF_PAYMENT_LINK_ID ||
+    session?.amount_total !== CRF_AMOUNT_TOTAL ||
+    session?.currency !== CRF_CURRENCY ||
+    session?.payment_status !== "paid"
+  ) {
+    console.warn("ignored checkout session that does not match the CRF payment link", session?.id ?? "unknown");
+    return response({ ignored: "payment does not match the CRF kit offer" });
   }
-  if (!orderId) {
-    console.warn("paid session with no client_reference_id", session.id);
-    return new Response(JSON.stringify({ ignored: "no client_reference_id" }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+
+  if (!ORDER_ID_RE.test(orderId)) {
+    console.warn("paid CRF payment link session with invalid order reference", session?.id ?? "unknown");
+    return response({ ignored: "invalid order reference" });
   }
+
+  const { data: order, error: orderErr } = await supabase
+    .from("crf_orders")
+    .select("id, fulfilment, payment_status, stripe_session_id")
+    .eq("id", orderId)
+    .maybeSingle();
+
+  if (orderErr) {
+    console.error("order lookup failed", orderErr.message);
+    return new Response("Could not load order", { status: 500 });
+  }
+  if (!order || order.fulfilment !== "digital") {
+    console.warn("paid session has no matching digital order", orderId);
+    return response({ ignored: "no matching digital order" });
+  }
+  if (order.payment_status === "paid") {
+    if (order.stripe_session_id === session.id) return response({ order: orderId, marked_paid: true, idempotent: true });
+    console.warn("order already paid by a different session", orderId);
+    return response({ ignored: "order already paid by another session" });
+  }
+  if (order.payment_status !== "unpaid") return response({ ignored: "order is not payable" });
 
   const { data: updated, error: updErr } = await supabase
     .from("crf_orders")
     .update({
       payment_status: "paid",
-      stripe_session_id: session.id ?? null,
+      stripe_session_id: session.id,
       stripe_payment_intent: session.payment_intent ?? null,
       paid_at: new Date().toISOString(),
     })
     .eq("id", orderId)
+    .eq("fulfilment", "digital")
+    .eq("payment_status", "unpaid")
     .select("id");
 
   if (updErr) {
-    console.error("failed to mark order paid", orderId, updErr);
-    // 500 so Stripe retries rather than dropping a real payment.
+    console.error("failed to mark order paid", orderId, updErr.message);
     return new Response("Could not update order", { status: 500 });
   }
+  if (!updated?.length) {
+    const { data: current, error: currentErr } = await supabase
+      .from("crf_orders")
+      .select("payment_status, stripe_session_id")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (currentErr) return new Response("Could not verify order state", { status: 500 });
+    if (current?.payment_status === "paid" && current?.stripe_session_id === session.id) {
+      return response({ order: orderId, marked_paid: true, idempotent: true });
+    }
+    return response({ ignored: "order state changed before payment update" });
+  }
 
-  return new Response(
-    JSON.stringify({ order: orderId, marked_paid: (updated?.length ?? 0) > 0 }),
-    { status: 200, headers: { "Content-Type": "application/json" } },
-  );
+  return response({ order: orderId, marked_paid: true });
 });

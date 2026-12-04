@@ -1,6 +1,8 @@
 -- Racewear orders must be created by the service-role order function.
 -- The browser must not be able to mint order ids or approval/download tokens.
 revoke insert on public.crf_apparel_orders from anon, authenticated;
+drop policy if exists crf_apparel_orders_anon_insert on public.crf_apparel_orders;
+drop trigger if exists crf_apparel_guard_insert on public.crf_apparel_orders;
 alter table public.crf_apparel_orders
   add column if not exists approval_email_sent_at timestamptz;
 
