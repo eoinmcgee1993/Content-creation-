@@ -27,18 +27,16 @@ python3 -m http.server 8000 --directory phone-agent
 - The "Hear Phiraya" button uses the visitor's browser voice, not the production voice. Replace it with a recorded clip once one exists.
 
 ## Deploying
-Live at **https://phiraya-k26cvg.v2.appdeploy.ai** (AppDeploy app
-`phiraya-k26cvg`, free plan, which adds AppDeploy's small share/badge overlay).
-On AppDeploy the pages live in `public/` and the images and videos in
-`public/resources/`, so the deployed copies use `resources/...` paths instead
-of `assets/...`; the root `index.html` redirects to `landing.html`. It does not
-update when `main` changes: redeploy through AppDeploy.
+Live at **https://phiraya.vercel.app** (Vercel project `phiraya`, Root
+Directory `phone-agent`, linked to this repo). Every merge to `main` that
+touches the repo redeploys it to production; `vercel.json` serves the landing
+page at `/` and drops the `.html` from page URLs. Vercel's login wall applies
+to preview deployments only, so the production address is public.
 
-A second copy was uploaded to Netlify (`phiraya.netlify.app`, Netlify Drop), but
-that Netlify team is currently restricted, so every site on it answers 404/429
-until the account is sorted out.
+Older copies: an AppDeploy upload at https://phiraya-k26cvg.v2.appdeploy.ai
+(does not update from `main`), and a Netlify Drop upload at
+`phiraya.netlify.app`, which answers 404/429 while that Netlify team is
+restricted.
 
 The root `netlify.toml` publishes `trading-dashboard/`, so don't connect a
-Netlify site that builds from this repo for these pages. `vercel.json` here is
-only for a Vercel project with Root Directory `phone-agent`, if one is set up
-later.
+Netlify site that builds from this repo for these pages.
