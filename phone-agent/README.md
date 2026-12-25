@@ -9,11 +9,13 @@ HTML/CSS/JS, one file per page.
 | Path | What it is |
 |---|---|
 | `landing.html` | One-page site: hero with call demo, how it works, features, LINE follow-up, contact. |
-| `phiraya-video-preview.html` | Preview page: phone mockup playing the call demo, a "Hear Phiraya" greeting (browser Thai TTS), LINE chat mockup. |
+| `phiraya-video-preview.html` | Preview page: phone mockup playing the call demo, a recorded "Hear Phiraya" greeting, LINE chat mockup. |
 | `assets/portraits/phiraya-portrait.jpg` | Phiraya's portrait, cropped from her reference headshot. Caller avatar on both pages. |
 | `assets/video/phiraya-call-demo-v2.mp4` | 10 s, 768×768 H.264, silent call demo. Autoplays muted on `landing.html`; if it can't play, they fall back to a transcript / animated call screen. |
 | `assets/portraits/phiraya-vertical-first-frame.jpg` | 720×1280 crop of her half-length reference image; the start frame for the vertical demo. |
 | `assets/video/phiraya-call-demo-vertical.mp4` | 10 s, 768×1344 H.264, silent. Made with MiniMax H3 Max (via ElevenLabs) from the first frame above. Fills the phone screen on `phiraya-video-preview.html`. |
+| `assets/audio/phiraya-call.mp3` | 10.5 s, the three Thai transcript lines on `landing.html`. ElevenLabs v3: Phiraya is "Bua" (`wNftMm9mfNi0FgrxUWTC`, the same voice as her Anam live call), the caller is "Orn" (`wwyecXqn9Jcny1iriCQT`). Plays from the "Play sound" button; not lip-synced to the video. |
+| `assets/audio/phiraya-greeting.mp3` | 5 s, the greeting on `phiraya-video-preview.html`, voiced by Bua. |
 
 ## Run locally
 ```bash
@@ -24,7 +26,7 @@ python3 -m http.server 8000 --directory phone-agent
 ## Before going public
 - Set `CONTACT_URL` in both `landing.html` and `phiraya-video-preview.html` (same value). The demo buttons stay hidden while it is empty.
 - ~~Have a native speaker check the Thai copy.~~ Done: the owner reports the native-speaker review in `THAI_REVIEW.md` came back with no changes.
-- The "Hear Phiraya" button uses the visitor's browser voice, not the production voice. Replace it with a recorded clip once one exists.
+- Have a Thai speaker listen to the two clips in `assets/audio/`. The wording was reviewed; the AI pronunciation has not been.
 
 ## Deploying
 Live at **https://phiraya.vercel.app** (Vercel project `phiraya`, Root

@@ -35,7 +35,7 @@ Things to check on every line:
 
 ## `phiraya-video-preview.html`: spoken greeting (shown with English)
 
-The "Hear Phiraya" button reads this line aloud with the visitor's browser voice.
+The "Hear Phiraya" button plays a recording of this line (`assets/audio/phiraya-greeting.mp3`).
 
 | # | Speaker | Thai | Meant to say | OK | Correction |
 |---|---|---|---|---|---|

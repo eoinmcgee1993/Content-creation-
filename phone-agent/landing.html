@@ -68,6 +68,7 @@
   /* The video stays hidden until it actually loads; the transcript below is the fallback. */
   .hero-video[hidden] { display: none; }
   .hero-media .vid-toggle { right: 30px; top: 92px; }
+  .hero-media #sound { right: auto; left: 30px; }
   .transcript { margin-top: 18px; display: grid; gap: 10px; }
   .transcript[hidden] { display: none; }
   .line { padding: 10px 14px; border-radius: 12px; max-width: 88%; font-size: .95rem; }
@@ -165,6 +166,8 @@
           <source src="assets/video/phiraya-call-demo-v2.mp4" type="video/mp4" />
         </video>
         <button class="vid-toggle" type="button" hidden>Pause</button>
+        <button class="vid-toggle" id="sound" type="button" hidden>🔊 Play sound</button>
+        <audio id="voice" src="assets/audio/phiraya-call.mp3" preload="none"></audio>
 
         <div class="transcript">
           <div class="line agent"><small>Phiraya</small>
@@ -284,6 +287,21 @@
     video.removeAttribute("autoplay");
     video.pause();
   }
+
+  // Browsers block sound until the visitor taps, so the clip loops silently and the
+  // voices play from this button.
+  const sound = document.getElementById("sound");
+  const audio = document.getElementById("voice");
+  video.addEventListener("loadeddata", () => { sound.hidden = false; });
+  const syncSound = () => { sound.textContent = audio.paused ? "🔊 Play sound" : "■ Stop sound"; };
+  ["play", "pause", "ended"].forEach(e => audio.addEventListener(e, syncSound));
+  sound.addEventListener("click", () => {
+    if (!audio.paused) { audio.pause(); return; }
+    audio.currentTime = 0;
+    audio.play().catch(syncSound);
+    // The call is in Thai: show the written lines so everyone can follow it.
+    document.querySelector(".hero-media .transcript").hidden = false;
+  });
 </script>
 </body>
 </html>
