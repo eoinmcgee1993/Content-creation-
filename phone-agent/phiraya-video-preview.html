@@ -45,7 +45,8 @@
     background: rgba(11,22,38,.8); color: var(--text); font: inherit; font-size: .8rem; cursor: pointer;
   }
   .vid-toggle[hidden] { display: none; }
-  .screen .vid-toggle { left: 50%; bottom: 18px; transform: translateX(-50%); }
+  .screen .vid-toggle { right: 10px; bottom: 18px; }
+  .screen #sound { right: auto; left: 10px; }
   .screen {
     position: relative; width: 100%; height: 100%; border-radius: 32px; overflow: hidden;
     background: linear-gradient(180deg, var(--navy-3), var(--navy));
@@ -137,6 +138,8 @@
           <source src="assets/video/phiraya-call-demo-vertical.mp4" type="video/mp4" />
         </video>
         <button class="vid-toggle" type="button" hidden>Pause</button>
+        <button class="vid-toggle" id="sound" type="button" hidden>🔊 Play sound</button>
+        <audio id="voice" src="assets/audio/phiraya-greeting.mp3" preload="none"></audio>
         <div class="fallback">
           <img class="avatar" src="assets/portraits/phiraya-portrait.jpg" alt="Phiraya" width="120" height="120" />
           <div class="name">Phiraya</div>
@@ -158,7 +161,7 @@
             <div class="en">"Hello, thank you for calling the clinic. Would you like to book an appointment, or is there something I can help you find out?"</div>
           </div>
         </div>
-        <p class="note" id="voice-note">Played with your browser's built-in Thai voice. This is a preview, not Phiraya's production voice.</p>
+        <p class="note">An AI-generated voice, the same one Phiraya uses on the live video call.</p>
       </div>
       <!-- Anam blocks iframes (X-Frame-Options: DENY), so the live call opens in a new tab. -->
       <a class="btn live" href="https://lab.anam.ai/share/y0xHG1aUxoVxC911eIqtY" target="_blank" rel="noopener">Talk to her live on video ↗</a>
@@ -235,31 +238,25 @@
     video.pause();
   }
 
-  // Browser TTS stands in for the real voice until a recorded greeting exists.
+  // Browsers block sound until the visitor taps, so the clip loops silently and the
+  // voices play from this button.
+  const sound = document.getElementById("sound");
+  const audio = document.getElementById("voice");
   const play = document.getElementById("play");
-  const note = document.getElementById("voice-note");
-  const text = document.getElementById("greeting").textContent;
-
-  if (!("speechSynthesis" in window)) {
-    play.disabled = true;
-    note.textContent = "Your browser can't play speech. Try Chrome or Safari.";
-  } else {
-    play.addEventListener("click", () => {
-      if (speechSynthesis.speaking) {
-        speechSynthesis.cancel();
-        return;
-      }
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "th-TH";
-      u.rate = 0.95;
-      // Voices load asynchronously; use a Thai one if the browser has it.
-      const thai = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith("th"));
-      if (thai) u.voice = thai;
-      u.onstart = () => { play.textContent = "■"; play.setAttribute("aria-label", "Stop greeting"); };
-      u.onend = u.onerror = () => { play.textContent = "▶"; play.setAttribute("aria-label", "Play greeting"); };
-      speechSynthesis.speak(u);
-    });
-  }
+  video.addEventListener("loadeddata", () => { sound.hidden = false; });
+  const syncSound = () => {
+    sound.textContent = audio.paused ? "🔊 Play sound" : "■ Stop sound";
+    play.textContent = audio.paused ? "▶" : "■";
+    play.setAttribute("aria-label", audio.paused ? "Play greeting" : "Stop greeting");
+  };
+  ["play", "pause", "ended"].forEach(e => audio.addEventListener(e, syncSound));
+  const toggleSound = () => {
+    if (!audio.paused) { audio.pause(); return; }
+    audio.currentTime = 0;
+    audio.play().catch(syncSound);
+  };
+  sound.addEventListener("click", toggleSound);
+  play.addEventListener("click", toggleSound);
 </script>
 </body>
 </html>
