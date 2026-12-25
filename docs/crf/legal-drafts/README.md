@@ -11,23 +11,33 @@ An ignore file would have prevented that. So would a careful deploy. Both had
 to be remembered every time, by whoever was deploying, on every host. Being
 outside the publish root does not.
 
-## What is missing
+## The four facts
 
-Four facts about the business. Until they exist these documents cannot be
-published, because a privacy policy whose data controller is a placeholder is
-worse than no privacy policy:
+All four are now set in `legal-details.js`:
 
-1. the legal entity name
-2. a registered or service address
-3. a contact email that reaches a person
-4. the governing law
+1. legal entity — Eoin McGee trading as StreetSweeperCustoms
+2. address — a Pattaya service address
+3. contact email
+4. governing law — Thailand
 
-They are blocked on the trading name, which is also what blocks the domain,
-the email sending domain and the merchant name a buyer sees at checkout.
+**Do not invent any of them, and do not change one without being told the new
+value.** `legal-details.js` renders a blank in red with a banner across the
+page, so a half-finished draft stays loud rather than plausible.
 
-**Do not invent any of them.** `legal-details.js` renders each blank in red
-with a banner across the page, so a half-finished draft is loud rather than
-plausible.
+Two things still gate publication, and neither is a blank to fill:
+
+- **The Stripe merchant name must match the entity above.** It does not yet.
+  A buyer whose card statement names something other than the seller their
+  terms name is the chargeback case `legal-details.js` exists to prevent.
+- **The contact email is a personal Gmail address.** That is a legitimate
+  choice for a sole trader and it is published as-is, but it goes on a public
+  document the moment these pages ship. Swap it for an address on the trading
+  domain if you would rather not have it there.
+
+The pages no longer depend on JavaScript for identity: the real values are the
+HTML's own content and the script overwrites them with the same values. With
+the script blocked, 404ing, or JS off, the page still names its controller —
+which is the failure this folder exists because of.
 
 ## Publishing them, when those four facts exist
 

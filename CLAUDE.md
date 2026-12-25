@@ -79,11 +79,12 @@ working on CRF.
 CRF250L / CRF300L — a print-ready graphics-kit SVG, custom club racewear, and a
 free ECU tune template. No accounts, no server, no build step.
 
-**Stack:** Netlify (static hosting, deployed by upload) · Supabase Postgres +
+**Stack:** Vercel (static hosting, automatic on push to `main` of
+`eoinmcgee1993/crf-builder`) · Supabase Postgres +
 Edge Functions (Deno) · Stripe Payment Links · Resend for email, when a sending
 domain exists.
 
-**Live at:** https://crf-garage.netlify.app — `/`, `/apparel`, `/ecu`, `/mods`,
+**Live at:** https://crf-eoins-projects-99ff5888.vercel.app — `/`, `/apparel`, `/ecu`, `/mods`,
 `/approve`, `/desk`. "CRF Garage" is a prototype name, not a trading name.
 
 **Current focus:** the trading name. It blocks the domain, the legal pages, the
@@ -141,8 +142,8 @@ replaces them:
 #    Serve crf-builder/ and drive it; do not just eyeball the diff.
 
 # 2. Every live route answers.
-for p in "" apparel ecu mods approve desk; do
-  curl -s -o /dev/null -w "$p %{http_code}\n" "https://crf-garage.netlify.app/$p"
+for p in "" apparel ecu mods approve desk sprockets; do
+  curl -s -o /dev/null -w "$p %{http_code}\n" "https://crf-eoins-projects-99ff5888.vercel.app/$p"
 done   # privacy and terms must stay 404 until their four facts exist
 
 # 3. anon holds INSERT and nothing else.
@@ -170,7 +171,8 @@ Governing rule: ship before build. A working, shipped, smaller version beats an
 unshipped larger one.
 
 **Deploying:** the site is published by uploading `crf-builder/`, and
-`crf-garage` is deliberately **not** connected to this repository. The root
+the Vercel project deploys automatically on push to `main` of
+`eoinmcgee1993/crf-builder`, which is a different repository from this one. The root
 `netlify.toml` publishes `digital-renaissance/site`, so linking the site would
 make its next build serve a different project on this domain. Deploy an
 explicit list of files, never the folder — `privacy.html`, `terms.html` and

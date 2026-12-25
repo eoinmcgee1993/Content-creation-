@@ -28,7 +28,7 @@ rework if done late come first.
 | Hosting | **Vercel.** Netlify is gone and `crf-garage.netlify.app` answers 404 everywhere |
 | CI deploy | Automatic on push to `main` of `eoinmcgee1993/crf-builder` |
 | Domain | Not purchased |
-| Trading name | Not decided |
+| Trading name | StreetSweeperCustoms — set in `docs/crf/legal-drafts/legal-details.js`. Still to be matched by the Stripe merchant name, or a buyer's card statement will not name the seller their terms do. |
 
 Everything on that list works. The plan below is about the things around it.
 
@@ -227,7 +227,7 @@ is exactly why the step below is not optional.
 
 ### What is left
 
-1. **Point the domain at Netlify.** Confirm HTTPS on both apex and `www`.
+1. **Point the domain at Vercel.** Confirm HTTPS on both apex and `www`.
    Blocked on Phase 1.
 2. **Fix the merchant identity**, per above. Blocked on Phase 1.
 3. **Run one real purchase with a real card**, for a small amount: design →
@@ -283,9 +283,16 @@ select id from crf_orders where payment_status = 'paid' and stripe_session_id is
 -- nothing approved without a recorded review time
 select id from crf_apparel_orders where artwork_status = 'approved' and artwork_reviewed_at is null;
 
--- no paid order missing its file
+-- no paid order missing its file, within the retention window
+--
+-- Scoped to 24 months on purpose. The privacy policy promises uploaded
+-- artwork and finished files are deleted 24 months after delivery, while
+-- the order row survives 5 years because Thai accounting law requires it.
+-- Unscoped, this check reports every order aged 24-60 months as broken
+-- for honouring the policy.
 select o.id from crf_orders o left join crf_order_files f on f.order_id = o.id
-where o.payment_status = 'paid' and f.order_id is null;
+where o.payment_status = 'paid' and f.order_id is null
+  and o.paid_at > now() - interval '24 months';
 ```
 
 Grants — `anon` must hold `INSERT` and nothing else, on exactly the two order
@@ -300,8 +307,10 @@ where table_schema = 'public' and grantee = 'anon' and table_name like 'crf%';
 
 ## Rollback
 
-**Site.** Netlify → Deploys → the last good one → **Publish deploy**. Seconds,
-no rebuild.
+**Site.** Vercel → the project → Deployments → the last good one →
+**Promote to Production**. Seconds, no rebuild. The site deploys on push to
+`main`, so also revert the commit, or the next push re-promotes the bad build
+over the one you just restored.
 
 **Database.** Migrations are forward-only; there is no down-migration. Every
 change so far has been additive — new columns, tightened grants — so rolling
@@ -319,7 +328,8 @@ That is the fastest way to stop taking money if something is wrong.
 1. The trading name.
 2. The domain, once the name exists.
 3. Entity, address, contact email and governing law for the legal pages.
-4. A fresh `NETLIFY_AUTH_TOKEN`.
+4. Access to the Vercel project (the deploy is automatic on push; no
+   deploy token is needed to roll back from the dashboard).
 5. Whether to commission the 3D model, and at what budget.
 6. The measured front-fender width, if the model is commissioned.
 

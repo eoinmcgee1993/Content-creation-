@@ -52,18 +52,25 @@ supabase/functions/stripe-webhook/index.ts        HMAC-verified Stripe webhook r
 supabase/functions/kit-download/index.ts          token-gated file release, paid-only
 supabase/functions/apparel-approval/index.ts       token-gated state machine, one-way approval
 supabase/functions/create-apparel-order/index.ts   server-owned order creation + pricing
+                                                   NOT DEPLOYED — reviewed code, never run in
+                                                   production; the racewear page was reverted to
+                                                   PostgREST because it called this and it was
+                                                   not there, which failed every order
 supabase/functions/apparel-notify/index.ts         idempotent transactional email
 supabase/functions/admin-orders/index.ts           operator read view, shared-secret auth
 supabase/migrations/001_initial_schema.sql
-supabase/migrations/003_crf_racewear_order_security.sql
+supabase/migrations/003_crf_racewear_order_security.sql   NOT APPLIED
 crf-builder/*.html                                 reference client pattern (insert-only browser)
 docs/crf/BLUEPRINT.md, docs/crf/SYSTEM.md           the spec this was built and re-verified against
 ```
 
 **Why it clears the 70% bar, with evidence, not vibes:**
 
-- It's not a demo. `https://crf-garage.netlify.app` has taken real, live-mode
-  Stripe payments — this shipped and got paid, not "should work."
+- It's not a demo. The storefront has taken real, live-mode Stripe payments —
+  this shipped and got paid, not "should work." It now runs at
+  `crf-eoins-projects-99ff5888.vercel.app`; the Netlify host this originally
+  cited is gone and answers 404 on every route, so quoting it as live evidence
+  reads as a dead link to anyone who checks.
 - 10 of the 32 recent commits are dedicated security-narrowing passes, not
   feature work: *"Narrow the browser's database grants, and drop the testing
   panel," "Harden CRF racewear order flow," "Withhold the kit file until
