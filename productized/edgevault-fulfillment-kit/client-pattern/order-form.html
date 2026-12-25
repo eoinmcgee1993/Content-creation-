@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Order form — reference pattern</title>
+<!--
+  Deliberately unstyled. This exists to show the three calls in order, not to
+  be a design. Copy the JavaScript, not the markup.
+
+  Note what is NOT here: no download_token, and no payment fields. The
+  BEFORE INSERT trigger overwrites all of them, so sending them achieves
+  nothing — and a token the client chose is a token an attacker chose. The
+  page also never reads the order back: anon holds INSERT and no SELECT.
+-->
+<h1>Order</h1>
+<form id="f">
+  <label>Email <input name="email" type="email" required></label>
+  <label>Name <input name="name"></label>
+  <button>Pay</button>
+</form>
+<p id="msg" role="status"></p>
+
+<script type="module">
+// ── Fill these three in ──────────────────────────────────────────────────
+const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+const PUBLISHABLE_KEY = 'YOUR-PUBLISHABLE-KEY';   // safe to expose: insert-only
+const PAYMENT_LINK = 'https://buy.stripe.com/YOUR-LINK';
+const PREFIX = 'YOUR_PREFIX';
+// ─────────────────────────────────────────────────────────────────────────
+
+const msg = document.getElementById('msg');
+
+async function insert(table, row) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
+    method: 'POST',
+    headers: {
+      apikey: PUBLISHABLE_KEY,
+      Authorization: `Bearer ${PUBLISHABLE_KEY}`,
+      'Content-Type': 'application/json',
+      // Ask for the row back so we get its id. Only the id comes back; the
+      // token is not readable by anon under any representation.
+      Prefer: 'return=representation',
+    },
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) throw new Error(`${table}: ${res.status} ${await res.text()}`);
+  return (await res.json())[0];
+}
+
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  msg.textContent = 'Creating your order…';
+  const data = Object.fromEntries(new FormData(e.target));
+  try {
+    const order = await insert(`${PREFIX}_orders`, {
+      customer_email: data.email,
+      customer_name: data.name,
+      fulfilment: 'digital',
+      zones: { /* whatever you are selling, as JSON */ },
+    });
+
+    // The deliverable. One row per order — order_id is the primary key, so
+    // a second insert for the same order is rejected rather than quietly
+    // breaking that customer's download.
+    await insert(`${PREFIX}_order_files`, {
+      order_id: order.id,
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    });
+
+    // client_reference_id is the ONLY thing tying this payment to the order.
+    // Drop it and payments succeed while nothing is ever marked paid.
+    const url = new URL(PAYMENT_LINK);
+    url.searchParams.set('client_reference_id', order.id);
+    location.href = url.toString();
+  } catch (err) {
+    msg.textContent = String(err.message);
+  }
+});
+</script>

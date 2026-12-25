@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Download — reference pattern</title>
+<!--
+  The page the customer reaches from the email your webhook sends after
+  Stripe confirms. Both values come from that link's query string, because
+  the token exists nowhere the browser could otherwise find it.
+
+  402 is the expected answer until Stripe has confirmed; it is not an error
+  to hide. A wrong token must look exactly like a wrong id — both 404 — or
+  the endpoint becomes a way to test whether an order id is real.
+-->
+<h1>Your download</h1>
+<p id="msg" role="status">Checking…</p>
+<a id="dl" hidden download>Save the file</a>
+
+<script type="module">
+const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+const FUNCTION = 'kit-download';
+
+const msg = document.getElementById('msg');
+const dl = document.getElementById('dl');
+const q = new URLSearchParams(location.search);
+const order_id = q.get('order');
+const token = q.get('token');
+
+if (!order_id || !token) {
+  msg.textContent = 'This link is incomplete. Use the link from your email.';
+} else {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/${FUNCTION}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ order_id, token }),
+  });
+
+  if (res.status === 402) {
+    msg.textContent = 'Payment has not cleared yet. Refresh in a minute.';
+  } else if (res.status === 404) {
+    msg.textContent = 'We could not find that order.';
+  } else if (!res.ok) {
+    msg.textContent = `Something went wrong (${res.status}).`;
+  } else {
+    const { svg } = await res.json();
+    dl.href = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+    dl.download = 'deliverable.svg';
+    dl.hidden = false;
+    msg.textContent = 'Ready.';
+  }
+}
+</script>

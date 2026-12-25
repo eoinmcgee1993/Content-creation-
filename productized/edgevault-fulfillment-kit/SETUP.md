@@ -22,50 +22,69 @@ Run the migration in `supabase/migrations/` against your project (via
 `supabase db push`, or paste it into the SQL editor in the dashboard). It
 creates:
 
-- `{{prefix}}_orders` — one row per order: id, customer details, a `zones`/
+- `{{PREFIX}}_orders` — one row per order: id, customer details, a `zones`/
   payload `jsonb` column for whatever you're customizing, and the payment
   block (`payment_status`, `stripe_session_id`, `stripe_payment_intent`,
   `paid_at`, `download_token`).
-- `{{prefix}}_order_files` — the deliverable, one row per order,
+- `{{PREFIX}}_order_files` — the deliverable, one row per order,
   `ON DELETE CASCADE` back to the order.
-- `{{prefix}}_config` — every secret this system uses, as key/value rows.
+- `{{PREFIX}}_config` — every secret this system uses, as key/value rows.
   **Nothing goes in an environment variable or a repo file.**
 
-**Verify:** `select count(*) from {{prefix}}_orders;` returns `0`, not an
-error.
+It also creates the two `BEFORE INSERT` triggers that make all of this safe.
+Do not skip them and do not "simplify" them later — see step 2.
+
+**Verify:** `select count(*) from {{PREFIX}}_orders;` returns `0`, not an
+error. Then confirm the triggers exist:
+
+```sql
+select tgname from pg_trigger
+ where tgrelid in ('public.{{PREFIX}}_orders'::regclass,
+                   'public.{{PREFIX}}_apparel_orders'::regclass)
+   and not tgisinternal;
+```
+
+Two rows. If this returns nothing, stop: without them your store hands the
+paid deliverable to anyone who asks (step 2 explains why).
 
 ## 2. Lock down access
 
 Still in the migration (don't skip this — it's the part that matters):
 
 ```sql
-alter table public.{{prefix}}_orders      enable row level security;
-alter table public.{{prefix}}_order_files enable row level security;
-alter table public.{{prefix}}_config      enable row level security;
+alter table public.{{PREFIX}}_orders      enable row level security;
+alter table public.{{PREFIX}}_order_files enable row level security;
+alter table public.{{PREFIX}}_config      enable row level security;
 
-create policy {{prefix}}_orders_anon_insert on public.{{prefix}}_orders
+create policy {{PREFIX}}_orders_anon_insert on public.{{PREFIX}}_orders
   for insert to anon with check (true);
-create policy {{prefix}}_order_files_anon_insert on public.{{prefix}}_order_files
+create policy {{PREFIX}}_order_files_anon_insert on public.{{PREFIX}}_order_files
   for insert to anon with check (true);
--- {{prefix}}_config gets NO policy. That is deliberate.
+-- {{PREFIX}}_config gets NO policy. That is deliberate.
 
-revoke all on public.{{prefix}}_orders, public.{{prefix}}_order_files,
-             public.{{prefix}}_config
+revoke all on public.{{PREFIX}}_orders, public.{{PREFIX}}_order_files,
+             public.{{PREFIX}}_config
   from anon, authenticated;
 
-grant insert on public.{{prefix}}_orders      to anon, authenticated;
-grant insert on public.{{prefix}}_order_files to anon, authenticated;
+grant insert on public.{{PREFIX}}_orders      to anon;
+grant insert on public.{{PREFIX}}_order_files to anon;
 ```
 
+The grants name `anon` and nothing else, because the policies above name
+`anon` and nothing else. Granting `authenticated` as well hands a signed-in
+session a privilege RLS then refuses — and the verify query below filters on
+`grantee = 'anon'`, so that stray grant would never appear in the check this
+kit tells you to trust.
+
 **Verify** — this query must return exactly two rows, both `INSERT`, and none
-for `{{prefix}}_config`:
+for `{{PREFIX}}_config`:
 
 ```sql
 select table_name, privilege_type
 from information_schema.role_table_grants
 where table_schema = 'public'
   and grantee = 'anon'
-  and table_name like '{{prefix}}%';
+  and table_name like '{{PREFIX}}%';
 ```
 
 If it returns anything else — a `SELECT` grant you didn't expect, a policy on
@@ -117,7 +136,7 @@ Copy the signing secret (`whsec_...`) — you need it in the next step.
 Nowhere else. Not an env var, not a `.env` file, not a CI secret.
 
 ```sql
-insert into public.{{prefix}}_config (key, value) values
+insert into public.{{PREFIX}}_config (key, value) values
   ('stripe_webhook_secret', 'whsec_...'),
   ('operator_key', '<a long random string you generate yourself>')
 on conflict (key) do update set value = excluded.value, updated_at = now();
@@ -126,7 +145,7 @@ on conflict (key) do update set value = excluded.value, updated_at = now();
 Optional, only if you're using the email-notify function:
 
 ```sql
-insert into public.{{prefix}}_config (key, value) values
+insert into public.{{PREFIX}}_config (key, value) values
   ('resend_api_key', 're_...'),
   ('notify_from', 'orders@yourdomain.com'),
   ('site_base_url', 'https://yourdomain.com')
@@ -137,7 +156,7 @@ Rotating any secret later is the same `INSERT ... ON CONFLICT` with a new
 value. Nothing needs to be redeployed.
 
 **Verify:**
-`select 1 from {{prefix}}_config where key = 'stripe_webhook_secret';`
+`select 1 from {{PREFIX}}_config where key = 'stripe_webhook_secret';`
 returns a row.
 
 ## 7. Wire up your page
@@ -151,20 +170,26 @@ In your static page (or wherever you call these from), you need:
 
 The order of operations on the client:
 
-1. `INSERT` into `{{prefix}}_orders` with a client-generated
-   `download_token` (`crypto.randomUUID()`).
-2. `INSERT` the deliverable into `{{prefix}}_order_files`, keyed on the
-   order id.
+1. `INSERT` into `{{PREFIX}}_orders`. Send only customer fields and your
+   payload. **Do not send `download_token` or any payment column** — the
+   trigger from step 1 overwrites all of them, so anything you send there is
+   discarded. The browser never learns the token: `anon` has `INSERT` and no
+   `SELECT`, so it cannot read back the row it just wrote.
+2. `INSERT` the deliverable into `{{PREFIX}}_order_files`, keyed on the
+   order id. One row per order — the schema enforces it.
 3. Redirect to the Payment Link with `?client_reference_id=<order id>`
    appended.
-4. Customer pays. Stripe calls `stripe-webhook`. Order flips to `paid`.
-5. Customer returns to your site and calls `kit-download` with
+4. Customer pays. Stripe calls `stripe-webhook`. Order flips to `paid`, and
+   your webhook emails the customer their download link — that email is the
+   only place the token ever appears.
+5. The customer follows that link, which calls `kit-download` with
    `{order_id, token}` — it 402s until Stripe has confirmed, then returns the
    file.
 
 `client-pattern/order-form.html` and `client-pattern/download.html` do
 exactly this, unstyled, so you can see the calls before you build your own UI
-around them.
+around them. Open each in a browser after filling in the three constants at
+the top.
 
 ## 8. Go live and test with a real card
 
@@ -184,23 +209,23 @@ return a row, something upstream of them broke:
 
 ```sql
 -- Paid, but Stripe never actually confirmed it
-select id from {{prefix}}_orders
+select id from {{PREFIX}}_orders
  where payment_status = 'paid' and stripe_session_id is null;
 
 -- Approved, but nobody's review timestamp is attached
-select id from {{prefix}}_apparel_orders
+select id from {{PREFIX}}_apparel_orders
  where artwork_status = 'approved' and artwork_reviewed_at is null;
 
 -- Paid, but there's no file to deliver
-select o.id from {{prefix}}_orders o
-  left join {{prefix}}_order_files f on f.order_id = o.id
+select o.id from {{PREFIX}}_orders o
+  left join {{PREFIX}}_order_files f on f.order_id = o.id
  where o.payment_status = 'paid' and f.order_id is null;
 ```
 
 ## Troubleshooting
 
 - **Webhook returns 400 for a real Stripe event.** Almost always the secret
-  in `{{prefix}}_config` doesn't match the endpoint you created in step 5 —
+  in `{{PREFIX}}_config` doesn't match the endpoint you created in step 5 —
   each endpoint gets its own `whsec_`. Re-copy it.
 - **Payment succeeds but the order never flips to paid.** Check that
   `client_reference_id` actually made it onto the Payment Link URL (step 4).
