@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download</title>
+<!-- Reference pattern. Set this page as the Payment Link's after-payment redirect. -->
+<h1>Your download</h1>
+<button id="get">Check payment and download</button>
+<p id="status" role="status"></p>
+
+<script>
+const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+
+const status = document.getElementById('status');
+document.getElementById('get').addEventListener('click', async () => {
+  const order = JSON.parse(localStorage.getItem('order') || 'null');
+  if (!order) {
+    status.textContent = 'No order found. Open this page in the browser you ordered from.';
+    return;
+  }
+  status.textContent = 'Checking…';
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/kit-download`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order_id: order.id, token: order.token }),
+    });
+    // 402 means Stripe has not confirmed yet, which is normal for a few seconds.
+    if (res.status === 402) { status.textContent = 'Payment not confirmed yet. Try again in a moment.'; return; }
+    if (!res.ok) throw new Error(res.status);
+    // The function returns the file itself, not JSON.
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await res.blob());
+    link.download = `order-${order.id}.svg`;
+    link.click();
+    status.textContent = 'Downloaded.';
+  } catch (err) {
+    console.error(err);
+    status.textContent = 'The file could not be fetched. Please try again.';
+  }
+});
+</script>
+</html>

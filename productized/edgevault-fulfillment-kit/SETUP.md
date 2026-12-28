@@ -12,9 +12,10 @@ Follow the steps in order — later steps depend on earlier ones.
 - Your own short table prefix chosen — used as `{{PREFIX}}` below. Examples:
   `shop`, `kit`, `store`.
 
-**Do this first:** open every file in `supabase/` and replace `{{PREFIX}}`
-with your chosen prefix. It appears in the migration and in every function's
-table references. One find-and-replace across the folder gets all of it.
+**Do this first:** replace `{{PREFIX}}` with your chosen prefix in every file
+under `supabase/` and `client-pattern/`. Use lowercase letters. One
+find-and-replace gets all of it. The SQL in this guide uses the same
+placeholder, so replace it here too and you can paste the blocks as they are.
 
 ## 1. Create the database objects
 
@@ -22,55 +23,55 @@ Run the migration in `supabase/migrations/` against your project (via
 `supabase db push`, or paste it into the SQL editor in the dashboard). It
 creates:
 
-- `{{prefix}}_orders` — one row per order: id, customer details, a `zones`/
+- `{{PREFIX}}_orders` — one row per order: id, customer details, a `zones`/
   payload `jsonb` column for whatever you're customizing, and the payment
   block (`payment_status`, `stripe_session_id`, `stripe_payment_intent`,
   `paid_at`, `download_token`).
-- `{{prefix}}_order_files` — the deliverable, one row per order,
+- `{{PREFIX}}_order_files` — the deliverable, one row per order,
   `ON DELETE CASCADE` back to the order.
-- `{{prefix}}_config` — every secret this system uses, as key/value rows.
+- `{{PREFIX}}_apparel_orders` — made-to-order work: priced by the server, then
+  approved by the customer before anyone pays.
+- `{{PREFIX}}_config` — every secret this system uses, as key/value rows.
   **Nothing goes in an environment variable or a repo file.**
+- `{{PREFIX}}_order_rate_limits` — how many orders each (hashed) address has
+  sent this hour.
 
-**Verify:** `select count(*) from {{prefix}}_orders;` returns `0`, not an
+**Verify:** `select count(*) from {{PREFIX}}_orders;` returns `0`, not an
 error.
 
-## 2. Lock down access
+## 2. Check that access is locked down
 
-Still in the migration (don't skip this — it's the part that matters):
+The migration already did this: row-level security on every table, every default
+grant taken back, and one permission handed to the browser. Prove it before you
+continue.
 
-```sql
-alter table public.{{prefix}}_orders      enable row level security;
-alter table public.{{prefix}}_order_files enable row level security;
-alter table public.{{prefix}}_config      enable row level security;
-
-create policy {{prefix}}_orders_anon_insert on public.{{prefix}}_orders
-  for insert to anon with check (true);
-create policy {{prefix}}_order_files_anon_insert on public.{{prefix}}_order_files
-  for insert to anon with check (true);
--- {{prefix}}_config gets NO policy. That is deliberate.
-
-revoke all on public.{{prefix}}_orders, public.{{prefix}}_order_files,
-             public.{{prefix}}_config
-  from anon, authenticated;
-
-grant insert on public.{{prefix}}_orders      to anon, authenticated;
-grant insert on public.{{prefix}}_order_files to anon, authenticated;
-```
-
-**Verify** — this query must return exactly two rows, both `INSERT`, and none
-for `{{prefix}}_config`:
+**Verify the grants** — this must return exactly two rows, both `INSERT`, for
+`{{PREFIX}}_orders` and `{{PREFIX}}_order_files`:
 
 ```sql
 select table_name, privilege_type
 from information_schema.role_table_grants
 where table_schema = 'public'
-  and grantee = 'anon'
-  and table_name like '{{prefix}}%';
+  and grantee in ('anon', 'authenticated')
+  and table_name like '{{PREFIX}}%';
 ```
 
-If it returns anything else — a `SELECT` grant you didn't expect, a policy on
-the config table — stop and fix it before continuing. This is the invariant
-the whole kit exists to protect.
+**Verify the trigger** — this inserts an order that claims to be paid. It must
+come back `unpaid` with no `paid_at`:
+
+```sql
+insert into public.{{PREFIX}}_orders
+  (id, model, fulfilment, customer_name, customer_email, download_token, payment_status, paid_at)
+values
+  ('trigger-test', 'test', 'digital', 'Test', 'test@example.com', gen_random_uuid(), 'paid', now())
+returning payment_status, paid_at;
+
+delete from public.{{PREFIX}}_orders where id = 'trigger-test';
+```
+
+If either gives you anything else, stop and fix it before continuing. These are
+the two facts the whole kit exists to protect. Without the trigger, anyone can
+post an order marked `paid` and download the file for nothing.
 
 ## 3. Deploy the Edge Functions
 
@@ -83,16 +84,17 @@ supabase functions deploy apparel-notify            --no-verify-jwt
 supabase functions deploy admin-orders              --no-verify-jwt
 ```
 
-(Rename the functions to match whatever you called the flows — the
-`--no-verify-jwt` flag is the important part. Stripe cannot present a Supabase
+(You can rename the functions, except that `create-apparel-order` calls
+`apparel-notify` by name. The `--no-verify-jwt` flag is the important part. Stripe cannot present a Supabase
 JWT, and your customers aren't signing in, so each function authenticates
 itself instead — that's what the token/signature checks in the code are
 doing.)
 
-**Verify:** all six report `ACTIVE` in the dashboard. An unsigned `POST` to
-`stripe-webhook` returns **400**, not 500 and not 200. A `POST` to
-`admin-orders` with any key returns **401** while you haven't set an operator
-key yet (step 6).
+If you use the made-to-order flow, open `create-apparel-order/index.ts` and
+replace the example catalogue and prices at the top with yours.
+
+**Verify:** all six report `ACTIVE` in the dashboard. A `POST` to `admin-orders`
+with any key returns **401** while you haven't set an operator key yet (step 6).
 
 ## 4. Create the Stripe Payment Link
 
@@ -102,6 +104,10 @@ Note the link URL — your order page will append
 **This parameter is the only thing connecting a payment back to an order
 row.** If your page drops it, payments succeed and nothing ever gets marked
 paid.
+
+Under **After payment**, choose to redirect customers to your download page.
+Then copy the link's id: it starts `plink_` and is in the address bar when you
+open the link in the dashboard. You need it in step 6.
 
 ## 5. Create the webhook endpoint
 
@@ -117,28 +123,37 @@ Copy the signing secret (`whsec_...`) — you need it in the next step.
 Nowhere else. Not an env var, not a `.env` file, not a CI secret.
 
 ```sql
-insert into public.{{prefix}}_config (key, value) values
+insert into public.{{PREFIX}}_config (key, value) values
   ('stripe_webhook_secret', 'whsec_...'),
+  ('stripe_payment_link_id', 'plink_...'),
   ('operator_key', '<a long random string you generate yourself>')
 on conflict (key) do update set value = excluded.value, updated_at = now();
 ```
 
+`stripe_payment_link_id` matters as much as the secret. Every Payment Link on
+your Stripe account reports to the same webhook. Without this check, someone
+could put your order id on your cheapest link and collect the expensive file.
+
 Optional, only if you're using the email-notify function:
 
 ```sql
-insert into public.{{prefix}}_config (key, value) values
+insert into public.{{PREFIX}}_config (key, value) values
   ('resend_api_key', 're_...'),
   ('notify_from', 'orders@yourdomain.com'),
   ('site_base_url', 'https://yourdomain.com')
 on conflict (key) do update set value = excluded.value, updated_at = now();
 ```
 
+The email links to `<site_base_url>/approve?order=…&token=…`. That page isn't in
+the kit. It needs to call `apparel-approval` with `{order_id, token, action}`,
+where `action` is `view`, `approve` or `request_changes`. The same link is worth
+showing on screen after ordering, since email can fail.
+
 Rotating any secret later is the same `INSERT ... ON CONFLICT` with a new
 value. Nothing needs to be redeployed.
 
-**Verify:**
-`select 1 from {{prefix}}_config where key = 'stripe_webhook_secret';`
-returns a row.
+**Verify:** an unsigned `POST` to `stripe-webhook` returns **400**. A 500 means
+one of the two Stripe rows is missing.
 
 ## 7. Wire up your page
 
@@ -151,24 +166,27 @@ In your static page (or wherever you call these from), you need:
 
 The order of operations on the client:
 
-1. `INSERT` into `{{prefix}}_orders` with a client-generated
-   `download_token` (`crypto.randomUUID()`).
-2. `INSERT` the deliverable into `{{prefix}}_order_files`, keyed on the
-   order id.
+1. `INSERT` into `{{PREFIX}}_orders` with an `id` and a `download_token` your
+   page generates (`crypto.randomUUID()` for both). Send `Prefer:
+   return=minimal`: the browser can't read the row back, and asking to makes the
+   insert fail. Keep the token, because nothing will ever send it to you again.
+2. `INSERT` the deliverable into `{{PREFIX}}_order_files`: `order_id` and `svg`
+   only. `bytes` is worked out by the database and refuses to be set.
 3. Redirect to the Payment Link with `?client_reference_id=<order id>`
    appended.
 4. Customer pays. Stripe calls `stripe-webhook`. Order flips to `paid`.
 5. Customer returns to your site and calls `kit-download` with
    `{order_id, token}` — it 402s until Stripe has confirmed, then returns the
-   file.
+   file itself (not JSON).
 
 `client-pattern/order-form.html` and `client-pattern/download.html` do
 exactly this, unstyled, so you can see the calls before you build your own UI
-around them.
+around them. Fill in the constants at the top of each script.
 
 ## 8. Go live and test with a real card
 
-Switch the Stripe Payment Link and webhook to live mode. Buy your own
+Live mode has its own Payment Link and webhook endpoint, so repeat steps 4–6 with
+the live ones: a new `whsec_` and a new `plink_`. Buy your own
 product with a real card. Then refund it. Confirm:
 
 - The order row shows `payment_status = 'paid'`, a `paid_at` timestamp, and a
@@ -184,24 +202,27 @@ return a row, something upstream of them broke:
 
 ```sql
 -- Paid, but Stripe never actually confirmed it
-select id from {{prefix}}_orders
+select id from {{PREFIX}}_orders
  where payment_status = 'paid' and stripe_session_id is null;
 
 -- Approved, but nobody's review timestamp is attached
-select id from {{prefix}}_apparel_orders
+select id from {{PREFIX}}_apparel_orders
  where artwork_status = 'approved' and artwork_reviewed_at is null;
 
 -- Paid, but there's no file to deliver
-select o.id from {{prefix}}_orders o
-  left join {{prefix}}_order_files f on f.order_id = o.id
+select o.id from {{PREFIX}}_orders o
+  left join {{PREFIX}}_order_files f on f.order_id = o.id
  where o.payment_status = 'paid' and f.order_id is null;
 ```
 
 ## Troubleshooting
 
 - **Webhook returns 400 for a real Stripe event.** Almost always the secret
-  in `{{prefix}}_config` doesn't match the endpoint you created in step 5 —
+  in `{{PREFIX}}_config` doesn't match the endpoint you created in step 5 —
   each endpoint gets its own `whsec_`. Re-copy it.
+- **Webhook returns 200 but says `payment does not match this product`.** The
+  `stripe_payment_link_id` row isn't the link the customer paid through. Test and
+  live links have different ids.
 - **Payment succeeds but the order never flips to paid.** Check that
   `client_reference_id` actually made it onto the Payment Link URL (step 4).
   This is the single most common integration mistake with this pattern.
