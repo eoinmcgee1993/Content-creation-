@@ -126,11 +126,11 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Could not create the order. Please try again." }, 409);
   }
 
-  const svgBytes = new TextEncoder().encode(svg).length;
+  // `bytes` is a generated column (length(svg)). Sending a value for it makes
+  // Postgres refuse the row, which failed every kit order until this was found.
   const { error: fileError } = await supabase.from("crf_order_files").insert({
     order_id: orderId,
     svg,
-    bytes: svgBytes,
   });
 
   if (fileError) {

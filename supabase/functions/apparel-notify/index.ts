@@ -122,8 +122,7 @@ Deno.serve(async (req: Request) => {
   const { data: order, error: readErr } = await supabase
     .from("crf_apparel_orders")
     .select(
-      "id, garment, club_name, customer_name, customer_email, unit_count, " +
-      "total_cents, currency, approval_email_sent_at",
+      "id, garment, club_name, customer_name, customer_email, unit_count, total_cents, currency, approval_email_sent_at",
     )
     .eq("id", orderId)
     .eq("approval_token", token)
@@ -156,7 +155,7 @@ Deno.serve(async (req: Request) => {
     const { error } = await supabase
       .from("crf_apparel_orders")
       .update({ approval_email_sent_at: null })
-      .eq("id", order.id)
+      .eq("id", orderId)
       .eq("approval_email_sent_at", claimTime);
     if (error) console.error("notification claim release failed", error);
   }

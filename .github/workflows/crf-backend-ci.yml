@@ -2,7 +2,7 @@ name: CRF Backend CI
 
 on:
   push:
-    branches: ["main", "fix/**"]
+    branches: ["main", "fix/**", "claude/crf-**"]
   pull_request:
     branches: ["main"]
 
@@ -15,16 +15,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Set up Deno
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-
+      # Actions here must be pinned to a full commit SHA. With @v4-style tags the
+      # run ends in startup_failure and nothing is checked. Deno comes from npm so
+      # there is no second action to pin.
       - name: Type-check CRF Edge Functions
         run: |
-          deno check supabase/functions/create-kit-order/index.ts
-          deno check supabase/functions/create-apparel-order/index.ts
-          deno check supabase/functions/apparel-notify/index.ts
-          deno check supabase/functions/stripe-webhook/index.ts
+          for fn in create-kit-order create-apparel-order apparel-notify apparel-approval \
+                    stripe-webhook kit-download admin-orders; do
+            npx --yes deno@2 check "supabase/functions/$fn/index.ts"
+          done
+
+      - name: Type-check the EdgeVault kit's copies
+        run: npx --yes deno@2 check productized/edgevault-fulfillment-kit/supabase/functions/*/index.ts
