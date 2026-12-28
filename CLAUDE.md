@@ -190,8 +190,9 @@ works, `DEPLOYMENT.md` for what is left, `BLUEPRINT.md` for the contracts.
   publishable key, and `anon` has `INSERT` and no other grant on any `crf_`
   table. If a task appears to need `SELECT` for `anon`, the task is wrong, not
   the rule — put the read in an Edge Function under the service-role key.
-- **Database reads live in `supabase/functions/`.** Pages write directly to
-  PostgREST and never read back.
+- **Database reads live in `supabase/functions/`.** Kit and racewear orders are
+  also created there (`create-kit-order`, `create-apparel-order`); the page never
+  reads a table back.
 - **Money and approval state are server-owned.** `payment_status` is written
   only by `stripe-webhook` after signature verification; `artwork_status` only
   by the customer through `apparel-approval`. `BEFORE INSERT` triggers
@@ -233,7 +234,7 @@ replaces them:
 #    Serve crf-builder/ and drive it; do not just eyeball the diff.
 
 # 2. Every live route answers.
-for p in "" apparel ecu mods approve desk; do
+for p in "" apparel ecu mods approve desk sprockets studio; do
   curl -s -o /dev/null -w "$p %{http_code}\n" "https://crf-eoins-projects-99ff5888.vercel.app/$p"
 done   # privacy and terms must stay 404 until their four facts exist
 

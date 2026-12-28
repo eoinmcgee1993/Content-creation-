@@ -18,17 +18,19 @@ rework if done late come first.
 | `/ecu` ECU template builder | Live, 200 |
 | `/mods` modifications guide | Live, 200 |
 | `/approve` artwork approval | Live, 200 |
+| `/studio` decal studio | Live, 200 |
+| `/sprockets` gearing calculator | Live, 200 |
 | `privacy.html`, `terms.html` | Drafts moved to `docs/crf/legal-drafts/`, outside any publish root |
-| Database | 4 tables, RLS on, grants narrowed, triggers in place |
-| Edge Functions | Six CRF functions defined; live activation requires Supabase deployment |
+| Database | 6 tables, RLS on, triggers in place. Every one now has its migration in `supabase/migrations/`. One migration is not applied yet, see Phase 3 |
+| Edge Functions | Seven CRF functions live. `apparel-notify` is running an older version than this repository, see Phase 3 |
 | Payments — kit | Stripe Payment Link live, webhook verified |
-| Payments — racewear | Manual invoice. No card path |
+| Payments — racewear | Manual invoice. No card path, and the form collects no delivery address |
 | `/desk` order desk | Live, 200 |
-| Approval email | Built; inert until three `crf_config` rows exist and function is deployed |
+| Approval email | Built; sends nothing until three `crf_config` rows exist |
 | Hosting | **Vercel.** Netlify is gone and `crf-garage.netlify.app` answers 404 everywhere |
 | CI deploy | Automatic on push to `main` of `eoinmcgee1993/crf-builder` |
 | Domain | Not purchased |
-| Trading name | Not decided |
+| Trading name | The site says StreetSweeperCustoms. The Stripe account still says Clearmark |
 
 Everything on that list works. The plan below is about the things around it.
 
@@ -55,8 +57,8 @@ public-facing name matches it.
 
 ## Phase 2 — Publish the legal pages
 
-Two pages are written and tested. They are held back by four facts, which live
-in `crf-builder/legal-details.js`:
+Two pages are written and tested. They depend on four facts, which live
+in `docs/crf/legal-drafts/legal-details.js`, and all four are filled in:
 
 ```js
 entity   // the name you actually trade as
@@ -76,10 +78,13 @@ sufficient.
 
 **Steps**
 
-1. Fill the four values in `legal-details.js`.
-2. Confirm no banner and no red text on either page.
-3. Add both to the deploy bundle and link them in the footer of all five pages.
-4. Deploy. Verify `/privacy` and `/terms` return 200.
+1. Confirm the four values, including that you are happy for the address and
+   email to be public.
+2. Make the Stripe merchant name match the entity, or say in the terms that
+   payments show as Clearmark.
+3. Copy the three files into `public/` of `eoinmcgee1993/crf-builder`, add both
+   pages to `STATIC_PAGES` in `next.config.mjs`, and link them in every footer.
+4. Push. Verify `/privacy` and `/terms` return 200 with no banner or red text.
 
 **Done when:** both pages are reachable from every page and neither shows a
 placeholder.
@@ -95,8 +100,8 @@ the placeholder privacy policy off the internet.
 Live at `https://crf-eoins-projects-99ff5888.vercel.app`, deploying
 automatically on push to `main` of `eoinmcgee1993/crf-builder`. The storefront
 is plain HTML in `public/`; `next.config.mjs` carries `beforeFiles` rewrites so
-`/`, `/apparel`, `/ecu`, `/mods`, `/approve` and `/desk` keep the URLs they
-already had. The `/` rewrite is what stops `app/page.tsx` taking the home page.
+`/`, `/apparel`, `/ecu`, `/mods`, `/approve`, `/desk`, `/sprockets` and `/studio`
+work without `.html`. The `/` rewrite is what stops `app/page.tsx` taking the home page.
 
 **The legal drafts are the reason the old "deploy an explicit file list" rule
 existed.** That rule is now enforced by where the files live rather than by
@@ -105,13 +110,24 @@ remembering: `privacy.html`, `terms.html` and `legal-details.js` are in
 host can serve them by accident. Phase 2 moves them into `public/`, and that
 move is the deliberate act that publishes them.
 
-**Still unshipped, and deliberately so:** `supabase/functions/create-apparel-order`
-and `supabase/migrations/003_crf_racewear_order_security.sql`. The racewear page
-was reverted to writing through PostgREST because it was calling a function that
-had never been deployed, which would have failed every order. The migration
-removes `anon` insert on `crf_apparel_orders`, so applying it without shipping
-the page and the function in the same change breaks ordering. They go out as one
-unit or not at all.
+**Two backend changes are in this repository but not live:**
+
+1. `supabase/migrations/20261228180000_crf_racewear_order_security.sql` stops the
+   browser inserting racewear orders directly, which today would let someone post
+   an order at a price of their choosing. The page has used
+   `create-apparel-order` since 2 December, so applying it breaks nothing. It was
+   rehearsed on a copy of the schema: a direct insert goes from accepted to
+   refused, and ordering and approval through the site still work.
+2. `apparel-notify` on `main` accepts calls only from `create-apparel-order`. The
+   live copy is the older one that also answers the public.
+
+## Migrations
+
+`supabase/migrations/` now recreates the CRF schema from empty. The files for
+August and September 2026 were recovered on 28 December from the migration
+history in Supabase, where they had been applied without being committed. Replayed
+in order, they produce the same columns, constraints, indexes, policies, grants
+and triggers as the live database.
 
 ## Phase 4 — Close the racewear promise
 
@@ -167,17 +183,10 @@ prevent.
 
 ---
 
-## Phase 6 — Pre-launch cleanup
+## Phase 6 — Pre-launch cleanup (done)
 
-Small, all mechanical, all safe to batch:
-
-- Delete the test order `CRF-MT39C8P7` from `crf_orders`.
-- Remove the unreachable physical-fulfilment confirmation branch in
-  `index.html`.
-- Drop the duplicate CHECK constraint on `crf_apparel_orders`
-  (`crf_apparel_artwork_status_chk` and `crf_apparel_orders_artwork_status_check`
-  are identical; keep one).
-- Re-run the live check (below) and confirm every page still returns 200.
+The test order is deleted, the duplicate CHECK constraint is dropped, and the
+unreachable physical-fulfilment branch is gone from the kit builder.
 
 ---
 
@@ -227,7 +236,7 @@ is exactly why the step below is not optional.
 
 ### What is left
 
-1. **Point the domain at Netlify.** Confirm HTTPS on both apex and `www`.
+1. **Add the domain to the Vercel project `crf`.** Confirm HTTPS on both apex and `www`.
    Blocked on Phase 1.
 2. **Fix the merchant identity**, per above. Blocked on Phase 1.
 3. **Run one real purchase with a real card**, for a small amount: design →
@@ -254,8 +263,6 @@ matter:
   something failed. Either way it is a person who paid and got nothing.
 - **Watch Edge Function logs for signature failures.** A burst of them means
   the signing secret drifted from Stripe. A steady trickle is the internet.
-- **The 3D preview** (brief written, not commissioned) is the biggest
-  differentiator left and the biggest single cost.
 - **Card payment for racewear**, once the manual quote flow has proved the
   pricing.
 
@@ -263,10 +270,10 @@ matter:
 
 ## Verification
 
-Run after every deploy. Five pages, all 200:
+Run after every deploy. Eight pages, all 200:
 
 ```bash
-for p in "" apparel ecu mods approve; do
+for p in "" apparel ecu mods approve desk sprockets studio; do
   printf '%-10s %s\n' "/$p" \
     "$(curl -s -o /dev/null -w '%{http_code}' "https://$SITE_HOST/$p")"
 done
@@ -283,13 +290,15 @@ select id from crf_orders where payment_status = 'paid' and stripe_session_id is
 -- nothing approved without a recorded review time
 select id from crf_apparel_orders where artwork_status = 'approved' and artwork_reviewed_at is null;
 
--- no paid order missing its file
+-- no paid order missing its file. The privacy policy deletes files 24 months
+-- after payment, so an older order without one is correct.
 select o.id from crf_orders o left join crf_order_files f on f.order_id = o.id
-where o.payment_status = 'paid' and f.order_id is null;
+where o.payment_status = 'paid' and f.order_id is null
+  and o.paid_at > now() - interval '24 months';
 ```
 
-Grants — `anon` must hold `INSERT` and nothing else, on exactly the two order
-tables and never on `crf_config`:
+Grants — `anon` must hold `INSERT` and nothing else, and never anything on
+`crf_config` or `crf_order_rate_limits`:
 
 ```sql
 select table_name, privilege_type from information_schema.role_table_grants
@@ -300,8 +309,12 @@ where table_schema = 'public' and grantee = 'anon' and table_name like 'crf%';
 
 ## Rollback
 
-**Site.** Netlify → Deploys → the last good one → **Publish deploy**. Seconds,
-no rebuild.
+**Site.** Vercel → project `crf` → Deployments → the last good one → **Instant
+Rollback**. Seconds, no rebuild. New pushes to `main` do not go live again until
+you undo it.
+
+**Edge Functions.** Redeploy the previous source from git history. Merging or
+reverting here does not deploy anything by itself.
 
 **Database.** Migrations are forward-only; there is no down-migration. Every
 change so far has been additive — new columns, tightened grants — so rolling
@@ -316,11 +329,8 @@ That is the fastest way to stop taking money if something is wrong.
 
 ## What is blocked on you, in one list
 
-1. The trading name.
-2. The domain, once the name exists.
-3. Entity, address, contact email and governing law for the legal pages.
-4. A fresh `NETLIFY_AUTH_TOKEN`.
-5. Whether to commission the 3D model, and at what budget.
-6. The measured front-fender width, if the model is commissioned.
-
-Phases 4, 5 and 6 need none of the above and can proceed in parallel.
+1. The Stripe merchant name: buyers see Clearmark.
+2. The domain, then a verified sending address for the approval email.
+3. Whether to publish the legal pages with the address and email they contain.
+4. One real card purchase and refund (Phase 7, step 3).
+5. How racewear is delivered: the form does not ask for an address.
