@@ -285,7 +285,7 @@ public/
   terms.html      # §6 — hold until filled
   legal-details.js
   kits/           # preset artwork + thumbnails
-  bike/           # bike photographs and the drawing engine
+  bike/           # turntable pictures and the engine that dresses them
 ```
 
 Page-level constants to substitute:

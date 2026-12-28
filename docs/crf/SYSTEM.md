@@ -117,20 +117,19 @@ would otherwise be embedded verbatim into the SVG and into the database row.
 
 ### The on-bike preview
 
-The preview is a real photograph of a bike with blank white plastics
-(`bike/`). Each cut piece is mapped onto its panel in the photo and masked to
-the bright plastic pixels, so artwork stops at the panel edge instead of running
-over the seat or frame. It answers "does my design read from three metres
-away", which is the question people actually ask. It is a preview, not a proof
-of fit: the panel labels have not been checked against a physical kit.
+The preview is a stock CRF250L with blank white plastics that the customer can
+turn. It is the same turntable as the Decal Studio, drawn by `bike/workshop.js`.
+`Workshop.CUT` holds one matrix per cut piece, fitted to that bike by outline
+and size. The fit has not been checked against a printed kit on a real bike.
 
 ### Decal Studio — `/studio`
 
-A second way in, for people who start from artwork rather than from panels. The
-customer adds images and the studio lays one design across the whole bike, shown
-on photographs of its left and right sides. `bike/engine.js` does the drawing
-(WebGL, with a 2D canvas fallback) for both this page and the kit builder. The
-finished design is handed to the kit builder through IndexedDB
+The customer adds up to six pictures, a number and a name, and the studio mixes
+them into one design across the whole bike, shown from any direction. The mix
+runs in the browser from a seed and calls no AI service. `bike/workshop.js`
+draws the bike; its pictures (`bike/workshop/`) were made with AI from a 3D
+model of the stock bike, and the page's Credits say so. "Order this kit" passes
+the design to the kit builder
 (`/#studio`), and ordering happens there. There is one checkout, not two.
 
 ### Ordering
