@@ -232,7 +232,7 @@
     <div class="wrap">
       <h2>Try Phiraya with your clinic's details</h2>
       <p class="sub">We'll set Phiraya up with your clinic's details and you can call her yourself before anything goes live.</p>
-      <a class="btn btn-primary" id="contact-btn" href="#contact" hidden>Book a demo</a>
+      <a class="btn btn-primary" id="contact-btn" href="#contact" target="_blank" rel="noopener" hidden>Book a demo on WhatsApp</a>
       <p id="contact-pending" class="sub">Booking opens soon. <a href="phiraya-video-preview.html">Hear her now →</a></p>
     </div>
   </section>
@@ -245,6 +245,7 @@
 <script>
   // Fill in before going live. The demo button stays hidden while this is empty,
   // so the page never ships a dead link.
+  // WhatsApp link: https://wa.me/<country code and number, digits only>?text=<URL-encoded message>
   const CONTACT_URL = "";
 
   document.getElementById("year").textContent = new Date().getFullYear();
