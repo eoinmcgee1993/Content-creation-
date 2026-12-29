@@ -197,13 +197,14 @@
 <footer>
   <h2>Want Phiraya on your clinic's line?</h2>
   <p>We set her up with your clinic's details, and you call her yourself before anything goes live.</p>
-  <a class="btn" id="book-btn" href="landing.html#contact" hidden>Book a demo</a>
+  <a class="btn" id="book-btn" href="landing.html#contact" target="_blank" rel="noopener" hidden>Book a demo on WhatsApp</a>
   <p id="book-pending">Booking opens soon.</p>
 </footer>
 
 <script>
   // Must match CONTACT_URL in landing.html. While it is empty the "Book a demo"
   // button stays hidden, because landing.html has nothing to book with either.
+  // WhatsApp link: https://wa.me/<country code and number, digits only>?text=<URL-encoded message>
   const CONTACT_URL = "";
   if (CONTACT_URL) {
     document.getElementById("book-btn").href = CONTACT_URL;

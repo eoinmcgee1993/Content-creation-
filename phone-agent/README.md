@@ -24,7 +24,7 @@ python3 -m http.server 8000 --directory phone-agent
 ```
 
 ## Before going public
-- Set `CONTACT_URL` in both `landing.html` and `phiraya-video-preview.html` (same value). The demo buttons stay hidden while it is empty.
+- Set `CONTACT_URL` in both `landing.html` and `phiraya-video-preview.html` (same value) to a WhatsApp link: `https://wa.me/<country code and number, digits only>?text=Hi%2C%20I%27d%20like%20to%20book%20a%20demo%20of%20Phiraya.` The demo buttons stay hidden while it is empty. The number becomes public on the site and in this repo.
 - ~~Have a native speaker check the Thai copy.~~ Done: the owner reports the native-speaker review in `THAI_REVIEW.md` came back with no changes.
 - Have a Thai speaker listen to the two clips in `assets/audio/`. The wording was reviewed; the AI pronunciation has not been.
 
