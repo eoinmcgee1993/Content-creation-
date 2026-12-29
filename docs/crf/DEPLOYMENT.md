@@ -21,8 +21,8 @@ rework if done late come first.
 | `/studio` decal studio | Live, 200 |
 | `/sprockets` gearing calculator | Live, 200 |
 | `privacy.html`, `terms.html` | Drafts moved to `docs/crf/legal-drafts/`, outside any publish root |
-| Database | 6 tables, RLS on, triggers in place. Every one now has its migration in `supabase/migrations/`. One migration is not applied yet, see Phase 3 |
-| Edge Functions | Seven CRF functions live. `apparel-notify` is running an older version than this repository, see Phase 3 |
+| Database | 6 tables, RLS on, triggers in place. Every one now has its migration in `supabase/migrations/`. All of them are applied |
+| Edge Functions | Seven CRF functions live |
 | Payments — kit | Stripe Payment Link live, webhook verified |
 | Payments — racewear | Manual invoice. No card path, and the form collects no delivery address |
 | `/desk` order desk | Live, 200 |
@@ -110,16 +110,12 @@ remembering: `privacy.html`, `terms.html` and `legal-details.js` are in
 host can serve them by accident. Phase 2 moves them into `public/`, and that
 move is the deliberate act that publishes them.
 
-**Two backend changes are in this repository but not live:**
-
-1. `supabase/migrations/20261228180000_crf_racewear_order_security.sql` stops the
-   browser inserting racewear orders directly, which today would let someone post
-   an order at a price of their choosing. The page has used
-   `create-apparel-order` since 2 December, so applying it breaks nothing. It was
-   rehearsed on a copy of the schema: a direct insert goes from accepted to
-   refused, and ordering and approval through the site still work.
-2. `apparel-notify` on `main` accepts calls only from `create-apparel-order`. The
-   live copy is the older one that also answers the public.
+**The racewear order path was closed to the browser on 29 December 2026.**
+`20261229180224_crf_racewear_order_security.sql` is applied and the internal-only
+`apparel-notify` is deployed. Checked on the live project the same day: a direct
+insert and a call to `apparel-notify` with the publishable key are both refused
+with 401, an order sent with its own price and `paid` was saved at the list price
+and unpaid, and approval still worked. The test order was deleted.
 
 ## Migrations
 

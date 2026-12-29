@@ -449,8 +449,8 @@
     },
     {
       "id": "G4",
-      "severity": "high",
-      "item": "20261228180000_crf_racewear_order_security.sql is not applied, so anon can still insert a racewear order at any price; and the live apparel-notify is older than the repository's"
+      "severity": "medium",
+      "item": "anon can still insert into crf_orders and crf_order_files directly, skipping the checks in create-kit-order; a paid state cannot be forged"
     },
     {
       "id": "G7",

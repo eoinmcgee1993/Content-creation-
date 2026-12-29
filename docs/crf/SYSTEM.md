@@ -394,10 +394,10 @@ The CRF Edge Functions are exactly seven: `create-kit-order`,
 5. **Nothing tells the operator an order arrived.** The order desk is live at
    `/desk` (unlinked, noindex) and `crf_config.operator_key` is set, so it works,
    but someone has to open it.
-6. **`anon` can still insert orders directly.** No order page does this now, but
-   the grant is live. On `crf_apparel_orders` it lets someone post an order at a
-   price they chose, which `create-apparel-order` exists to prevent.
-   `20261228180000_crf_racewear_order_security.sql` closes that one and is
-   **not applied yet**. A paid state still cannot be forged either way.
+6. **`anon` can still insert kit orders directly.** No page does this now, but
+   the grant on `crf_orders` and `crf_order_files` is live, so someone can add
+   junk orders and files that skip the checks in `create-kit-order`. A paid state
+   cannot be forged. The same gap on `crf_apparel_orders` was closed on
+   29 December 2026.
 7. **No purchase has ever completed.** Every step is tested on its own; a real
    card payment through to a downloaded file is not.
