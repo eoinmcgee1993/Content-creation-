@@ -348,7 +348,7 @@
     },
     "A3": {
       "kind": "sql",
-      "expect": "anon holds INSERT on exactly crf_orders, crf_order_files and crf_ecu_leads; no other CRF table has an anon grant, and crf_config has RLS on and zero policies",
+      "expect": "anon holds INSERT on exactly crf_ecu_leads; no other CRF table has an anon grant, and crf_config has RLS on and zero policies",
       "query": "select table_name, privilege_type from information_schema.role_table_grants where table_schema='public' and grantee='anon' and table_name like 'crf%';"
     },
     "A4": {
@@ -379,7 +379,7 @@
   "invariants": [
     {
       "id": "I1",
-      "statement": "anon holds INSERT only, on crf_orders, crf_order_files and crf_ecu_leads; it has no privilege on any other CRF table",
+      "statement": "anon holds INSERT only, on crf_ecu_leads; it has no privilege on any other CRF table",
       "check": "information_schema.role_table_grants"
     },
     {
@@ -446,11 +446,6 @@
       "id": "G3",
       "severity": "high",
       "item": "Approval email deployed but inert: needs a verified sending domain, which needs the name"
-    },
-    {
-      "id": "G4",
-      "severity": "medium",
-      "item": "anon can still insert into crf_orders and crf_order_files directly, skipping the checks in create-kit-order; a paid state cannot be forged"
     },
     {
       "id": "G7",

@@ -110,8 +110,8 @@ schema earlier on the search path can shadow a referenced function.
 
 ### 3.4 RLS and grants — two independent layers
 
-RLS is on for every table. `anon` may INSERT into `crf_orders`,
-`crf_order_files` and `crf_ecu_leads`, and holds nothing else anywhere.
+RLS is on for every table. `anon` may INSERT into `crf_ecu_leads`,
+and holds nothing else anywhere. Orders are created only by Edge Functions.
 `crf_config` and `crf_order_rate_limits` have **no policy and no grant**. That
 is the point.
 
@@ -426,7 +426,7 @@ for assertions.
 
 If a later change breaks one of these, the change is wrong.
 
-1. The browser holds `INSERT` and nothing else. No `SELECT` grant to `anon`,
+1. The browser holds `INSERT` on `crf_ecu_leads` and nothing else. No `SELECT` grant to `anon`,
    ever, on any `crf_` table.
 2. `payment_status` is written by `stripe-webhook` alone, and only after
    signature verification.

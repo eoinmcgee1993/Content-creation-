@@ -117,6 +117,13 @@ insert and a call to `apparel-notify` with the publishable key are both refused
 with 401, an order sent with its own price and `paid` was saved at the list price
 and unpaid, and approval still worked. The test order was deleted.
 
+**The kit order path was closed the same day** by
+`20261229230512_crf_kit_order_security.sql`. Checked on the live project: direct
+inserts into `crf_orders` and `crf_order_files` are refused with 401, and an
+order from `/studio` through the kit builder still reached the Stripe link. The
+download refused it before payment (402) and refused a wrong token (404). No
+card was charged and the test orders were deleted.
+
 ## Migrations
 
 `supabase/migrations/` now recreates the CRF schema from empty. The files for
@@ -293,8 +300,8 @@ where o.payment_status = 'paid' and f.order_id is null
   and o.paid_at > now() - interval '24 months';
 ```
 
-Grants — `anon` must hold `INSERT` and nothing else, and never anything on
-`crf_config` or `crf_order_rate_limits`:
+Grants — `anon` must hold `INSERT` on `crf_ecu_leads` and nothing else. The query
+must return that one row:
 
 ```sql
 select table_name, privilege_type from information_schema.role_table_grants

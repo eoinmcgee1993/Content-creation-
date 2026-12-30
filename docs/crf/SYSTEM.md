@@ -40,8 +40,8 @@ back to their order is a link with a token in it.
       ▼
   Supabase Postgres ──────────────────────────────────────────────┐
       ▲                                                            │
-      │  RLS: INSERT-only policy for anon (only the ECU form uses it)│
-      │  GRANTs: anon holds INSERT and nothing else                │
+      │  RLS: one anon policy, INSERT on crf_ecu_leads (ECU form)  │
+      │  GRANTs: anon holds that INSERT and nothing else           │
       │  BEFORE INSERT trigger: forces payment_status='unpaid'     │
       │                                                            │
       │                                                            │
@@ -324,7 +324,7 @@ enforcement.
 
 | Rule | Enforced by |
 |---|---|
-| A visitor can create an order | RLS `INSERT` policy `WITH CHECK (true)`, for `anon` |
+| A visitor can create an order only through the site's checks | `create-kit-order` and `create-apparel-order` insert with the service-role key; `anon` has no grant on any order table |
 | A visitor cannot read any order | No `SELECT` grant to `anon`, and no `SELECT` policy |
 | A visitor cannot mark their own order paid | No `UPDATE` grant; **and** a `BEFORE INSERT` trigger that overwrites `payment_status`, `stripe_session_id`, `stripe_payment_intent`, `paid_at` on every insert |
 | A visitor cannot pre-approve their own artwork | Same trigger, which also forces `artwork_status='pending'` and clears the review fields |
@@ -394,10 +394,5 @@ The CRF Edge Functions are exactly seven: `create-kit-order`,
 5. **Nothing tells the operator an order arrived.** The order desk is live at
    `/desk` (unlinked, noindex) and `crf_config.operator_key` is set, so it works,
    but someone has to open it.
-6. **`anon` can still insert kit orders directly.** No page does this now, but
-   the grant on `crf_orders` and `crf_order_files` is live, so someone can add
-   junk orders and files that skip the checks in `create-kit-order`. A paid state
-   cannot be forged. The same gap on `crf_apparel_orders` was closed on
-   29 December 2026.
-7. **No purchase has ever completed.** Every step is tested on its own; a real
+6. **No purchase has ever completed.** Every step is tested on its own; a real
    card payment through to a downloaded file is not.

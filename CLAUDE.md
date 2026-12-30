@@ -187,8 +187,8 @@ works, `DEPLOYMENT.md` for what is left, `BLUEPRINT.md` for the contracts.
 ## 7. Architecture rules
 
 - **The browser can create, and can do nothing else.** It holds only the
-  publishable key, and `anon` has `INSERT` and no other grant on any `crf_`
-  table. If a task appears to need `SELECT` for `anon`, the task is wrong, not
+  publishable key, and `anon` has `INSERT` on `crf_ecu_leads` and no grant on
+  any other `crf_` table. If a task appears to need `SELECT` for `anon`, the task is wrong, not
   the rule — put the read in an Edge Function under the service-role key.
 - **Database reads live in `supabase/functions/`.** Kit and racewear orders are
   also created there (`create-kit-order`, `create-apparel-order`); the page never
@@ -238,7 +238,7 @@ for p in "" apparel ecu mods approve desk sprockets studio; do
   curl -s -o /dev/null -w "$p %{http_code}\n" "https://crf-eoins-projects-99ff5888.vercel.app/$p"
 done   # privacy and terms must stay 404 until their four facts exist
 
-# 3. anon holds INSERT and nothing else.
+# 3. anon holds INSERT on crf_ecu_leads and nothing else.
 #    select table_name, privilege_type from information_schema.role_table_grants
 #     where table_schema='public' and grantee='anon' and table_name like 'crf%';
 ```
