@@ -241,6 +241,9 @@ them turns the endpoint into an order-id oracle.
   are generated on the server.
 - **Response:** `{order_id, approval_token}`. Caller-supplied ids and tokens
   are ignored.
+- **`zones`:** `design` for a range order, or `colours` plus one entry per
+  artwork placement. Each placement carries `preview`, a small JPEG; the
+  customer's original file is not stored, so ask for it by email.
 - **Limits:** 750 KB for the whole request, then 413; three orders an hour per
   address.
 
@@ -269,6 +272,7 @@ them turns the endpoint into an order-id oracle.
 - **Read-only**, and selects no token columns. A queue view is not a place to
   hand out download or approval links.
 - Returns both order queues plus counts, newest first, capped at 100 each.
+  Racewear rows include `zones`, `roster` and `notes`, which say what to make.
 
 ---
 
