@@ -75,6 +75,14 @@ order marked `paid` and download the file for nothing.
 
 ## 3. Deploy the Edge Functions
 
+Before you deploy, open `create-kit-order/index.ts` and put the names of what you
+sell in `PRODUCTS`. Anything else is refused, and your page sends the same name.
+If you use the made-to-order flow, open `create-apparel-order/index.ts` too and
+replace the example catalogue and prices at the top with yours.
+
+Deploying uploads the file as it is, so if you change either list later, deploy
+that function again.
+
 ```bash
 supabase functions deploy create-kit-order          --no-verify-jwt
 supabase functions deploy stripe-webhook          --no-verify-jwt
@@ -90,12 +98,6 @@ supabase functions deploy admin-orders              --no-verify-jwt
 JWT, and your customers aren't signing in, so each function authenticates
 itself instead — that's what the token/signature checks in the code are
 doing.)
-
-Open `create-kit-order/index.ts` and put the names of what you sell in
-`PRODUCTS`. Anything else is refused. Your page sends the same name.
-
-If you use the made-to-order flow, open `create-apparel-order/index.ts` and
-replace the example catalogue and prices at the top with yours.
 
 **Verify:** all seven report `ACTIVE` in the dashboard. A `POST` to `admin-orders`
 with any key returns **401** while you haven't set an operator key yet (step 6).
@@ -234,6 +236,10 @@ select o.id from {{PREFIX}}_orders o
   used a slow method such as a bank debit. The order unlocks when Stripe sends
   `checkout.session.async_payment_succeeded`. If it never does, that event is
   missing from the endpoint in step 5.
+- **Ordering returns 400 for a real design.** The file check allows shapes, text,
+  gradients, filters and embedded pictures. It refuses `<style>`, animation,
+  comments and anything loaded from the web. Put styles on the elements
+  themselves, or add the tag to `DRAWING_TAGS`.
 - **Ordering returns 429.** That address has sent five orders this hour. Change
   `p_limit` in `create-kit-order` if real customers hit it.
 - **Payment succeeds but the order never flips to paid.** Check that

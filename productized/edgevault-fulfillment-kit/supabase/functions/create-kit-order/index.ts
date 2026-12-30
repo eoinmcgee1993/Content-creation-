@@ -15,7 +15,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST,OPTIONS",
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_BODY_CHARS = 2_500_000;
+const MAX_BODY_BYTES = 2_500_000;
 const MAX_SVG_BYTES = 2 * 1024 * 1024;
 // Replace with the names of what you sell. Anything else is refused.
 const PRODUCTS = new Set(["Example product"]);
@@ -58,13 +58,44 @@ async function takeRateLimit(ip: string) {
   return row as { allowed: boolean; retry_after_seconds: number } | null;
 }
 
-// The file comes from a stranger and may be opened by you or your printer, so
-// anything that can run code or load something from elsewhere is refused.
+// Stops reading at the cap. req.text() would load the whole body first, however
+// big, and anyone can call this.
+async function readBody(req: Request, maxBytes: number): Promise<string | null> {
+  const decoder = new TextDecoder();
+  let size = 0, text = "";
+  for await (const chunk of req.body ?? []) {
+    size += chunk.length;
+    if (size > maxBytes) return null;
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+// The file comes from a stranger and may be opened by you or your printer. A list
+// of banned things always misses one, so this allows plain drawing and refuses
+// the rest: scripts, <style>, animation, web links, and the comments and escapes
+// that can hide them. Add a tag here if your own designs need it.
+const DRAWING_TAGS = new Set((
+  "svg g defs symbol use path rect circle ellipse line polyline polygon text tspan textPath image " +
+  "clipPath mask pattern marker linearGradient radialGradient stop filter title desc"
+).split(" "));
+// A link may point inside the file or be an embedded picture, never the web.
+const LOCAL_REF = /^(?:#|data:image\/(?:png|jpeg|gif|webp);base64,)/;
+
 function safeSvg(value: string) {
-  const svg = value.trim();
-  if (!svg || new TextEncoder().encode(svg).length > MAX_SVG_BYTES) return false;
-  if (!/^<svg[\s>]/i.test(svg) && !/^<\?xml[^>]*>\s*<svg[\s>]/i.test(svg)) return false;
-  return !/<script\b|<foreignObject\b|<iframe\b|<object\b|<embed\b|<!DOCTYPE|<!ENTITY|\bon[a-z]+\s*=|javascript:|data:text\/html|@import\b|url\(\s*["']?https?:|(?:href|xlink:href)\s*=\s*["']https?:/i.test(svg);
+  if (new TextEncoder().encode(value).length > MAX_SVG_BYTES) return false;
+  const svg = value.trim().replace(/^<\?xml[^>]*\?>\s*/, "");
+  if (!/^<svg[\s>]/.test(svg)) return false;
+  if (/<[!?]|\\|&(?!(?:amp|lt|gt|quot|apos);)/.test(svg)) return false;
+  for (const [, tag] of svg.matchAll(/<\/?([^\s\/>]*)/g)) {
+    if (!DRAWING_TAGS.has(tag) && !/^fe[A-Z][A-Za-z]+$/.test(tag)) return false;
+  }
+  if (/\bon[a-z]+\s*=|xml:base|image-set\(/i.test(svg)) return false;
+  const refs = [
+    ...svg.matchAll(/(?:href|\bsrc|\bsrcset)\s*=\s*["']?\s*([^"'\s>]*)/gi),
+    ...svg.matchAll(/url\(\s*(?:["']|&quot;|&apos;)?\s*([^)]*)/gi),
+  ];
+  return refs.every(([, ref]) => LOCAL_REF.test(ref));
 }
 
 Deno.serve(async (req: Request) => {
@@ -74,8 +105,8 @@ Deno.serve(async (req: Request) => {
 
   let body: any;
   try {
-    const raw = await req.text();
-    if (raw.length > MAX_BODY_CHARS) return json({ error: "Order is too large" }, 413);
+    const raw = await readBody(req, MAX_BODY_BYTES);
+    if (raw === null) return json({ error: "Order is too large" }, 413);
     body = JSON.parse(raw);
   } catch {
     return json({ error: "Invalid JSON" }, 400);

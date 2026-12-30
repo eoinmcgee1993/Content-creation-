@@ -11,7 +11,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST,OPTIONS",
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_BODY_CHARS = 250_000;
+const MAX_BODY_BYTES = 250_000;
 const FX_USD_PER_THB = 1 / 32.8;
 // Example catalogue. Replace it with what you sell: the price is worked out here,
 // from these numbers, and never taken from the request.
@@ -36,6 +36,19 @@ function json(body: unknown, status: number, extra: Record<string, string> = {})
     status,
     headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store", ...extra },
   });
+}
+
+// Stops reading at the cap. req.text() would load the whole body first, however
+// big, and anyone can call this.
+async function readBody(req: Request, maxBytes: number): Promise<string | null> {
+  const decoder = new TextDecoder();
+  let size = 0, text = "";
+  for await (const chunk of req.body ?? []) {
+    size += chunk.length;
+    if (size > maxBytes) return null;
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
 }
 
 function getClientIp(req: Request): string {
@@ -88,8 +101,8 @@ Deno.serve(async (req: Request) => {
 
   let body: any;
   try {
-    const raw = await req.text();
-    if (raw.length > MAX_BODY_CHARS) return json({ error: "Order details are too large" }, 413);
+    const raw = await readBody(req, MAX_BODY_BYTES);
+    if (raw === null) return json({ error: "Order details are too large" }, 413);
     body = JSON.parse(raw);
   } catch {
     return json({ error: "Invalid JSON" }, 400);
