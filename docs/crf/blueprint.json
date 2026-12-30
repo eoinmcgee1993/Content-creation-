@@ -449,8 +449,8 @@
     },
     {
       "id": "G7",
-      "severity": "high",
-      "item": "The racewear form collects no delivery address"
+      "severity": "medium",
+      "item": "Racewear delivery is not priced: the page promises the cost before payment, so each customer has to be told"
     }
   ],
   "not_part_of_this_system": [

@@ -115,8 +115,27 @@ Deno.serve(async (req: Request) => {
   const clubName = typeof body?.club_name === "string" ? body.club_name.trim().slice(0, 200) : "";
   const notes = typeof body?.notes === "string" ? body.notes.trim().slice(0, 2000) : "";
 
+  const ship = (key: string, max: number) => {
+    const value = body?.shipping_address?.[key];
+    return typeof value === "string" ? value.trim().slice(0, max) : "";
+  };
+  const shippingAddress = {
+    address: ship("address", 300),
+    city: ship("city", 100),
+    postcode: ship("postcode", 20),
+    country: ship("country", 60),
+    phone: ship("phone", 30),
+  };
+
   if (!garment || name.length < 2 || !EMAIL_RE.test(email) || rosterInput.length < 1 || rosterInput.length > 100) {
     return json({ error: "Invalid order details" }, 400);
+  }
+  // The postcode is optional because some countries have none.
+  if (
+    !shippingAddress.address || !shippingAddress.city || !shippingAddress.country ||
+    shippingAddress.phone.replace(/\D/g, "").length < 6
+  ) {
+    return json({ error: "Delivery address is incomplete" }, 400);
   }
   if (!safeJsonSize(zones, 100_000) || !safeJsonSize(rosterInput, 100_000)) {
     return json({ error: "Artwork or roster details are too large" }, 413);
@@ -167,6 +186,7 @@ Deno.serve(async (req: Request) => {
       customer_name: name,
       customer_email: email,
       notes: notes || null,
+      shipping_address: shippingAddress,
       zones,
       roster: cleanRoster,
       unit_count: unitCount,

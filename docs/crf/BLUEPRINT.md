@@ -241,6 +241,9 @@ them turns the endpoint into an order-id oracle.
   are generated on the server.
 - **Response:** `{order_id, approval_token}`. Caller-supplied ids and tokens
   are ignored.
+- **`shipping_address`:** `address`, `city`, `postcode`, `country`, `phone`. All
+  required except `postcode`. The approval endpoint does not return it, because
+  approval links get forwarded around a club; only the order desk shows it.
 - **`zones`:** `design` for a range order, or `colours` plus one entry per
   artwork placement. Each placement carries `preview`, a small JPEG; the
   customer's original file is not stored, so ask for it by email.
@@ -272,7 +275,8 @@ them turns the endpoint into an order-id oracle.
 - **Read-only**, and selects no token columns. A queue view is not a place to
   hand out download or approval links.
 - Returns both order queues plus counts, newest first, capped at 100 each.
-  Racewear rows include `zones`, `roster` and `notes`, which say what to make.
+  Racewear rows include `zones`, `roster` and `notes`, which say what to make,
+  and `shipping_address`, which says where to send it.
 
 ---
 
