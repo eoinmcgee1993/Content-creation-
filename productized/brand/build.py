@@ -399,10 +399,10 @@ def ig_slides(slug: str) -> list[str]:
             f"<span>{op}</span><span class='{cls}' style='display:flex;align-items:center;gap:14px'>"
             f"<span class='ic {ic}' style='width:44px;height:44px;border-radius:12px'>{ICON_OK if ic == 'ok' else ICON_X}</span>{verdict}</span></div>"
             for i, (op, cls, ic, verdict) in enumerate([
-                ("INSERT", "okc", "ok", "allowed"),
+                ("ask for an order", "okc", "ok", "checked"),
+                ("INSERT", "badc", "x", "no grant"),
                 ("SELECT", "badc", "x", "no grant"),
                 ("UPDATE", "badc", "x", "no grant"),
-                ("DELETE", "badc", "x", "no grant"),
             ]))
         mech_rows = "".join(
             f"<div class='card' style='padding:24px 30px'><div style='font-family:SG;font-weight:600;font-size:33px'>{c}</div>"
@@ -416,7 +416,7 @@ def ig_slides(slug: str) -> list[str]:
         return [
             f"<div class='kicker'>Stripe + Supabase kit</div>"
             f"<h1 class='hero'>Sell a digital file with Stripe. <em>Run zero servers.</em></h1>"
-            f"<p class='lede'>Six Supabase Edge Functions and one SQL schema do all of the trusted work. "
+            f"<p class='lede'>Seven Supabase Edge Functions and one SQL schema do all of the trusted work. "
             f"<b>Your page does none of it.</b></p>",
 
             f"<div class='kicker'>The problem</div>"
@@ -428,7 +428,7 @@ def ig_slides(slug: str) -> list[str]:
             ]),
 
             f"<div class='kicker'>The one rule</div>"
-            f"<h1>The browser can create. <em>Nothing else.</em></h1>"
+            f"<h1>The browser can ask. <em>Nothing else.</em></h1>"
             f"<div class='card' style='overflow:hidden'><div class='mono' style='padding:20px 34px;font-size:21px;"
             f"color:var(--muted);letter-spacing:.1em;border-bottom:1.5px solid var(--line);text-transform:uppercase'>"
             f"role: anon — the browser</div>{perm_rows}</div>"
@@ -438,7 +438,7 @@ def ig_slides(slug: str) -> list[str]:
             f"<div class='kicker'>How payment works</div>"
             f"<h1>Only Stripe can mark <em>an order paid.</em></h1>"
             + steps([
-                ("Browser", "INSERTs the order and a random download token"),
+                ("Browser", "asks a function to save the order, gets back a download token"),
                 ("Stripe Payment Link", "carries client_reference_id = the order id"),
                 ("stripe-webhook", "HMAC-SHA256 · constant-time compare · 5-minute replay window"),
                 ("Download", "(order id, token) and paid → the file. Unpaid → 402."),
@@ -451,9 +451,9 @@ def ig_slides(slug: str) -> list[str]:
             f"<div class='kicker'>What you get</div>"
             f"<h1>The whole backend. <em>No server to run.</em></h1>"
             + xlist([
-                "<b>6 Edge Functions</b> — payment webhook, paid-only download, one-way approval, "
-                "order creation, send-once email, operator queue",
-                "<b>SQL schema</b> — tables, indexes, triggers, RLS policies, grants",
+                "<b>7 Edge Functions</b> — payment webhook, paid-only download, one-way approval, "
+                "rate-limited order creation, send-once email, operator queue",
+                "<b>SQL schema</b> — tables, indexes, triggers, RLS, grants",
                 "<b>2 reference pages</b> — plain HTML, no framework",
                 "<b>Setup guide</b> — a verification query at every step",
             ], kind="ok"),
@@ -544,7 +544,7 @@ COPY = {
     "edgevault": {
         "h1px": 58,
         "headline": "Sell a digital file with Stripe. <em>Run zero servers.</em>",
-        "lede": "Six Supabase Edge Functions and one SQL schema. <b>The browser can create an order — and nothing else.</b>",
+        "lede": "Seven Supabase Edge Functions and one SQL schema. <b>The browser can ask for an order — and nothing else.</b>",
         "chips": ("Supabase Edge Functions", "Stripe webhooks", "RLS + grants"),
         "tagline": "Stripe + Supabase fulfillment kit",
     },
@@ -579,13 +579,13 @@ def build_gumroad(slug: str) -> None:
 
     if slug == "edgevault":
         flow = [
-            ("Browser", "INSERTs the order + a random download token. anon holds INSERT and nothing else."),
+            ("Browser", "Asks create-kit-order to save the order and gets a download token. No table access."),
             ("Payment Link", "Stripe checkout carries client_reference_id = the order id."),
             ("stripe-webhook", "HMAC-SHA256 over the raw body, constant-time compare, 5-min replay window."),
             ("Download", "(order id, token) + paid → file. Wrong token: same 404 as a wrong id."),
         ]
         title = "Only Stripe can mark <em>an order paid.</em>"
-        foot = "The browser holds a publishable key that can INSERT — no SELECT, no UPDATE, enforced by grants and RLS."
+        foot = "The browser has no grant on any table and the page needs no Supabase key. Enforced by grants and RLS."
     else:
         flow = [
             ("Trigger", "On a schedule: daily 6 AM (01), weekdays 9 AM (03). Dedup runs before any model call."),
@@ -611,9 +611,9 @@ def build_gumroad(slug: str) -> None:
 
     if slug == "edgevault":
         items = [
-            ("6 Edge Functions", "Payment webhook · paid-only download · one-way approval · server-side order "
+            ("7 Edge Functions", "Payment webhook · paid-only download · one-way approval · rate-limited order "
                                  "creation · send-once email · operator queue"),
-            ("SQL schema", "Tables, indexes, BEFORE INSERT triggers, RLS policies, grants"),
+            ("SQL schema", "Tables, indexes, BEFORE INSERT triggers, RLS, grants"),
             ("2 reference pages", "Plain-HTML order form and download page — no framework"),
             ("Setup guide", "Empty project to verified live purchase, with a check at every step"),
         ]

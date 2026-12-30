@@ -4,7 +4,7 @@
 gating any per-order state, without a server you have to run.**
 
 No Express app. No Next.js API routes. No cron job polling for payments. No
-framework, no bundler, no build step on the client. Six Supabase Edge
+framework, no bundler, no build step on the client. Seven Supabase Edge
 Functions and one migration do all of the trusted work; your page does none
 of it.
 
@@ -15,28 +15,25 @@ not a tutorial project.
 
 ## The one rule everything else follows
 
-**The browser can create, and can do nothing else.**
+**The browser can ask, and can do nothing else.**
 
-It holds a Supabase publishable key that can `INSERT` and nothing more — no
-`SELECT`, no `UPDATE`, on any table this kit owns. It cannot read an order
-back, cannot mark itself paid, cannot approve its own artwork, cannot see
-anyone else's order. Every one of those facts is enforced twice — once by a
-Postgres grant, once by a row-level security policy — so a single
-misconfiguration doesn't undo it.
+It has no access to any table this kit owns: no `SELECT`, no `INSERT`, no
+`UPDATE`. Your page doesn't even need a Supabase key. It asks a function to
+create an order, and that function checks the request and limits how many one
+address can send. It cannot read the queue, cannot mark itself paid, cannot
+approve someone else's artwork. The tables are closed twice — no Postgres
+grant, and row-level security with no policy — so a single misconfiguration
+doesn't undo it.
 
 ```
   Browser (static HTML, any framework or none)
       │
-      │  INSERT only — anon key, no SELECT/UPDATE grant on any table
+      │  calls functions only — no grant on any table
       ▼
-  Supabase Postgres
-      ▲  RLS: insert-only policy for anon
-      │  BEFORE INSERT trigger forces payment/approval fields back to their
-      │  unpaid/pending defaults on every row, so a crafted insert can't
-      │  self-declare "paid" or "approved"
-      │
   Edge Functions (Deno, service-role key, verify_jwt = false)
       │
+      ├── create-kit-order ← browser. Checks the request, limits orders per
+      │                       address, saves the order and its file.
       ├── stripe-webhook   ← Stripe. HMAC-verified. The only thing that can
       │                       ever set an order to "paid."
       ├── kit-download     ← browser. (order_id, token). Paid orders only.
@@ -48,7 +45,13 @@ misconfiguration doesn't undo it.
                               in the response.
       │
       ▼
-  Stripe Payment Link, carrying client_reference_id = your order id
+  Supabase Postgres
+      RLS on, no policies, no browser grants. A BEFORE INSERT trigger forces
+      payment/approval fields back to unpaid/pending on every row, so an insert
+      can't declare itself "paid" or "approved"
+
+  Payment happens on a Stripe Payment Link carrying client_reference_id =
+  your order id, which is how stripe-webhook finds the order.
 ```
 
 ## What's included
@@ -56,18 +59,20 @@ misconfiguration doesn't undo it.
 ```
 supabase/
   migrations/
-    0001_schema.sql                 tables, indexes, BEFORE INSERT triggers, RLS policies, grants
+    0001_schema.sql                 tables, indexes, BEFORE INSERT triggers, RLS, grants
   functions/
+    create-kit-order/index.ts       checks and rate-limits an order, stores its file
     stripe-webhook/index.ts         HMAC-SHA256 verified, constant-time compare,
-                                     300s replay window, 500-on-failure so Stripe retries
+                                     300s replay window, 500-on-failure so Stripe retries,
+                                     handles payments that settle days later
     kit-download/index.ts           token-gated file release, paid orders only
     apparel-approval/index.ts       token-gated, one-way approval state machine
     create-apparel-order/index.ts   server-owned order creation + pricing
     apparel-notify/index.ts         idempotent transactional email dispatch
     admin-orders/index.ts           SHA-256 shared-secret operator read view
 client-pattern/
-  order-form.html                   reference static page: insert-only order
-                                     creation + Stripe Payment Link handoff
+  order-form.html                   reference static page: order creation
+                                     + Stripe Payment Link handoff
   download.html                     reference static page: token-gated download
 ```
 
@@ -80,8 +85,9 @@ don't care what called them.
 
 | Property | How it's actually enforced |
 |---|---|
-| A visitor can create an order | RLS `INSERT` policy, `WITH CHECK (true)`, for `anon` — nothing else |
-| A visitor cannot read any order back | No `SELECT` grant to `anon`; no `SELECT` policy exists |
+| A visitor can create an order only through your checks | `create-kit-order` and `create-apparel-order` insert with the service-role key; `anon` has no grant and no policy on any table |
+| One address can't fill your database | Both functions count orders per hashed address per hour and answer 429 past the limit |
+| A visitor cannot read any order back | No `SELECT` grant to `anon`; no policy exists |
 | A visitor cannot mark their own order paid | No `UPDATE` grant, **and** a `BEFORE INSERT` trigger overwrites the payment columns on every insert regardless of what the client sent |
 | Only Stripe can mark an order paid | `stripe-webhook` verifies `Stripe-Signature` as HMAC-SHA256 over `${timestamp}.${rawBody}`, compares in constant time, rejects anything older than 300 seconds |
 | A payment for something else can't unlock this order | `stripe-webhook` accepts only sessions from the Payment Link named in the config table |

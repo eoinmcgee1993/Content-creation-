@@ -14,48 +14,36 @@
 
 <script>
 const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
-const PUBLISHABLE_KEY = 'YOUR-PUBLISHABLE-KEY';           // safe in page source: it can only INSERT
 const PAYMENT_LINK = 'https://buy.stripe.com/YOUR-LINK';
-
-// return=minimal matters. The browser has no SELECT, so asking Supabase to send
-// the new row back makes it refuse the whole insert.
-async function insert(table, row) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
-    method: 'POST',
-    headers: { apikey: PUBLISHABLE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-    body: JSON.stringify(row),
-  });
-  if (!res.ok) throw new Error(`${table}: ${res.status}`);
-}
 
 document.getElementById('order').addEventListener('submit', async (e) => {
   e.preventDefault();
   const status = document.getElementById('status'), button = e.target.querySelector('button');
   const form = new FormData(e.target);
-  const order = { id: crypto.randomUUID(), token: crypto.randomUUID() };
   button.disabled = true;
   status.textContent = 'Saving your order…';
   try {
-    await insert('{{PREFIX}}_orders', {
-      id: order.id,
-      download_token: order.token,
-      model: 'Example product',
-      fulfilment: 'digital',
-      customer_name: form.get('name'),
-      customer_email: form.get('email'),
+    // No Supabase key here: this page can't reach the tables, only the function.
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/create-kit-order`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        product: 'Example product',
+        customer_name: form.get('name'),
+        customer_email: form.get('email'),
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>',
+      }),
     });
-    await insert('{{PREFIX}}_order_files', {
-      order_id: order.id,
-      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>',
-    });
+    const saved = await res.json();
+    if (!res.ok) throw new Error(saved.error);
 
-    // The token is the customer's only claim on the file and exists only in this
-    // browser, so save it before leaving. download.html reads it back.
-    localStorage.setItem('order', JSON.stringify(order));
+    // The token is the customer's only claim on the file and is sent once, so
+    // save it before leaving. download.html reads it back.
+    localStorage.setItem('order', JSON.stringify({ id: saved.order_id, token: saved.download_token }));
 
     // client_reference_id is the only thing tying the payment to the order.
     const pay = new URL(PAYMENT_LINK);
-    pay.searchParams.set('client_reference_id', order.id);
+    pay.searchParams.set('client_reference_id', saved.order_id);
     location.href = pay;
   } catch (err) {
     console.error(err);

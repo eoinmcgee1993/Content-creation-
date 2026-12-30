@@ -25,8 +25,8 @@ document.getElementById('get').addEventListener('click', async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ order_id: order.id, token: order.token }),
     });
-    // 402 means Stripe has not confirmed yet, which is normal for a few seconds.
-    if (res.status === 402) { status.textContent = 'Payment not confirmed yet. Try again in a moment.'; return; }
+    // 402 means Stripe has not confirmed yet: seconds for a card, days for a bank debit.
+    if (res.status === 402) { status.textContent = 'Payment not confirmed yet. Cards take a few seconds, bank payments can take days.'; return; }
     if (!res.ok) throw new Error(res.status);
     // The function returns the file itself, not JSON.
     const link = document.createElement('a');

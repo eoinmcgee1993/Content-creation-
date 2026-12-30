@@ -45,11 +45,13 @@ Neither product can be listed today. EdgeVault is closer.
 
 ### EdgeVault — built, not yet run on Supabase itself
 
-The migration, the six functions and the two reference pages are in
+The migration, the seven functions and the two reference pages are in
 `edgevault-fulfillment-kit/`, with the `{{PREFIX}}_` placeholder and no CRF or
 Honda wording. On 2026-12-28 they were run together locally (Postgres, PostgREST
 and Deno, with signed test events in place of Stripe): order, pay, download, and
-the attacks the README says it stops. Still to do:
+the attacks the README says it stops. They were run again on 2026-12-30, after
+orders moved behind `create-kit-order` and the webhook learned to wait for slow
+payments. Still to do:
 
 1. **Run `SETUP.md` end to end** on a fresh Supabase project in Stripe test
    mode, then do one live purchase and a refund. Fix the guide wherever
@@ -208,7 +210,7 @@ its headline; paste it into Instagram's *Advanced settings → Accessibility*.
 |---|---|---|
 | 01 | Hook | Sell a digital file with Stripe. Run zero servers. |
 | 02 | Problem | Most checkout boilerplates trust the browser. |
-| 03 | The rule | The browser can create. Nothing else. |
+| 03 | The rule | The browser can ask. Nothing else. |
 | 04 | How it works | Only Stripe can mark an order paid. |
 | 05 | Proof | Every guarantee has code behind it. |
 | 06 | What you get | The whole backend. No server to run. |
@@ -219,9 +221,9 @@ its headline; paste it into Instagram's *Advanced settings → Accessibility*.
 ```
 Selling a digital file shouldn't mean running a server.
 
-EdgeVault is a Stripe + Supabase kit where the browser can create an order — and nothing else. Only a signature-verified Stripe webhook can mark it paid. A wrong token gets the same 404 as a wrong order id.
+EdgeVault is a Stripe + Supabase kit where the browser can ask for an order — and nothing else. Only a signature-verified Stripe webhook can mark it paid. A wrong token gets the same 404 as a wrong order id.
 
-→ 6 Supabase Edge Functions
+→ 7 Supabase Edge Functions
 → SQL schema: tables, triggers, RLS, grants
 → 2 plain-HTML reference pages
 → Setup guide with a verification query at every step
@@ -271,7 +273,7 @@ can't buy yet.
 | When | EdgeVault | Growth Fabric |
 |---|---|---|
 | Launch day | Carousel + link in bio → listing | — |
-| +2 days | Slide 03 as a single post ("The browser can create. Nothing else.") | — |
+| +2 days | Slide 03 as a single post ("The browser can ask. Nothing else.") | — |
 | +5 days | Slide 05 as a single post | — |
 | After its fixes ship | — | Carousel, then slide 03 as a single post |
 | Once both have sold | Bundle post ($69), from the Growth Fabric pricing doc | ← same |

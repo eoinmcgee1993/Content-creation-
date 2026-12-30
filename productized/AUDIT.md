@@ -205,7 +205,7 @@ productized/
     SETUP.md                            — buyer-facing setup walkthrough
     GUMROAD_LISTING.md                  — the Gumroad product page copy
     PRICING_STRATEGY.md                 — the $49 pricing rationale and launch plan
-    supabase/                           — the product: one migration, six functions
+    supabase/                           — the product: one migration, seven functions
     client-pattern/                     — the two reference pages
   n8n-growth-fabric/
     README.md                           — the product README, ships with the workflows

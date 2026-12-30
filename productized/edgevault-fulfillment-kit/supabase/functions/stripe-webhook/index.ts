@@ -10,6 +10,11 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // {{PREFIX}}_config as stripe_payment_link_id.
 
 const TOLERANCE_SECONDS = 300;
+// Cards settle at once, so `completed` arrives already paid. Bank debits and
+// other slow methods send `completed` unpaid, then `async_payment_succeeded`
+// days later. Miss the second one and the customer has paid for a file that
+// never unlocks.
+const PAYMENT_EVENTS = new Set(["checkout.session.completed", "checkout.session.async_payment_succeeded"]);
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -91,18 +96,15 @@ Deno.serve(async (req: Request) => {
     return new Response("Invalid JSON", { status: 400 });
   }
 
-  if (event?.type !== "checkout.session.completed") return response({ ignored: event?.type ?? "unknown" });
+  if (!PAYMENT_EVENTS.has(event?.type)) return response({ ignored: event?.type ?? "unknown" });
   const session = event?.data?.object ?? {};
   const orderId = typeof session.client_reference_id === "string" ? session.client_reference_id : "";
 
-  if (
-    session?.mode !== "payment" ||
-    session?.payment_link !== cfg.stripe_payment_link_id ||
-    session?.payment_status !== "paid"
-  ) {
+  if (session?.mode !== "payment" || session?.payment_link !== cfg.stripe_payment_link_id) {
     console.warn("ignored checkout session for another product", session?.id ?? "unknown");
     return response({ ignored: "payment does not match this product" });
   }
+  if (session?.payment_status !== "paid") return response({ ignored: "payment has not settled yet" });
 
   if (!orderId) {
     console.warn("paid session with no order reference", session?.id ?? "unknown");

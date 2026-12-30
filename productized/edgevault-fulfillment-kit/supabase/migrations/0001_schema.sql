@@ -5,9 +5,8 @@
 
 -- ── Tables ──────────────────────────────────────────────────────────────────
 
--- The browser makes the id and download_token with crypto.randomUUID() and is
--- the only place the token is kept. That is safe: the token unlocks a file only
--- once the order is paid, and nothing the browser sends can make it paid.
+-- Written only by create-kit-order, which makes the id and download_token and
+-- returns them once. The token unlocks the file only after the order is paid.
 create table public.{{PREFIX}}_orders (
   id                    text primary key,
   created_at            timestamptz not null default now(),
@@ -86,9 +85,10 @@ create index {{PREFIX}}_order_rate_limits_window_idx on public.{{PREFIX}}_order_
 
 -- ── Triggers: no insert can arrive already paid or already approved ─────────
 
--- Whoever can INSERT can choose every value in the row, and the RLS policy below
--- accepts any row. Without this trigger anyone could post payment_status 'paid'
--- with a token of their own and collect the file for free.
+-- Only the Edge Functions can insert, and they never send these columns. The
+-- trigger is for the day someone gives the browser INSERT again: whoever can
+-- INSERT can choose every value in the row, so without it they could post
+-- payment_status 'paid' with a token of their own and collect the file for free.
 create function public.{{PREFIX}}_orders_force_unpaid()
 returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -132,26 +132,20 @@ alter table public.{{PREFIX}}_config            enable row level security;
 alter table public.{{PREFIX}}_order_rate_limits enable row level security;
 
 -- Supabase grants new tables to anon and authenticated by default. Take it all
--- back, then give the browser the one thing it needs.
+-- back. No table gets a policy or a browser grant, and that is deliberate: a
+-- direct insert would skip the checks and the hourly limit in the functions, and
+-- anyone could fill your database.
 revoke all on public.{{PREFIX}}_orders, public.{{PREFIX}}_order_files,
               public.{{PREFIX}}_apparel_orders, public.{{PREFIX}}_config,
               public.{{PREFIX}}_order_rate_limits
   from public, anon, authenticated;
-
-grant insert on public.{{PREFIX}}_orders, public.{{PREFIX}}_order_files to anon;
-
-create policy {{PREFIX}}_orders_anon_insert on public.{{PREFIX}}_orders
-  for insert to anon with check (true);
-create policy {{PREFIX}}_order_files_anon_insert on public.{{PREFIX}}_order_files
-  for insert to anon with check (true);
--- The other three tables get no policy and no grant. That is deliberate.
 
 grant all on public.{{PREFIX}}_orders, public.{{PREFIX}}_order_files,
              public.{{PREFIX}}_apparel_orders, public.{{PREFIX}}_config,
              public.{{PREFIX}}_order_rate_limits
   to service_role;
 
--- ── Rate limit used by create-apparel-order ─────────────────────────────────
+-- ── Rate limit used by create-kit-order and create-apparel-order ────────────
 
 create function public.consume_{{PREFIX}}_order_rate_limit(
   p_ip_hash text, p_limit integer, p_window_seconds integer
