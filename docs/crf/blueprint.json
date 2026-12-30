@@ -22,14 +22,6 @@
       "secret": false,
       "note": "Appears in page source by design; with the grants below it can only INSERT."
     },
-    "NETLIFY_SITE_ID": {
-      "required": true,
-      "secret": false
-    },
-    "NETLIFY_AUTH_TOKEN": {
-      "required": true,
-      "secret": true
-    },
     "STRIPE_PAYMENT_LINK": {
       "required": true,
       "secret": false
@@ -62,14 +54,15 @@
         "anon_grants": [
           "INSERT"
         ],
-        "fk": "crf_orders(id) on delete cascade"
+        "fk": "crf_orders(id) on delete cascade",
+        "note": "bytes is a generated column: an insert that names it is refused."
       },
       {
         "name": "crf_apparel_orders",
         "pk": "id (text)",
         "rls": true,
         "anon_grants": [],
-        "trigger": "crf_apparel_force_server_values_trg",
+        "trigger": "crf_apparel_force_server_fields_trg",
         "note": "Created only by create-apparel-order through the service role; the database generates id, approval_token, download_token, and pending/unpaid state."
       },
       {
@@ -79,6 +72,20 @@
         "anon_grants": [],
         "policies": 0,
         "note": "RLS on with zero policies and no grants: service-role only. Holds stripe_webhook_secret, resend_api_key, notify_from, site_base_url, operator_key."
+      },
+      {
+        "name": "crf_ecu_leads",
+        "rls": true,
+        "anon_grants": [
+          "INSERT"
+        ]
+      },
+      {
+        "name": "crf_order_rate_limits",
+        "rls": true,
+        "anon_grants": [],
+        "policies": 0,
+        "note": "Used only through consume_crf_order_rate_limit(), service-role only."
       }
     ],
     "edge_functions": [
@@ -91,7 +98,8 @@
           "crf_orders.stripe_session_id",
           "crf_orders.stripe_payment_intent",
           "crf_orders.paid_at"
-        ]
+        ],
+        "requires": "session from the CRF Payment Link, exact amount and currency, live mode"
       },
       {
         "name": "kit-download",
@@ -111,6 +119,17 @@
         ]
       },
       {
+        "name": "create-kit-order",
+        "verify_jwt": false,
+        "auth": "validated anonymous order payload, 5 an hour per address; service-role insert",
+        "writes": [
+          "crf_orders",
+          "crf_order_files.order_id",
+          "crf_order_files.svg"
+        ],
+        "note": "Generates download_token. Deletes the order if the file cannot be stored."
+      },
+      {
         "name": "create-apparel-order",
         "verify_jwt": false,
         "auth": "validated anonymous order payload; service-role insert",
@@ -126,7 +145,7 @@
       {
         "name": "apparel-notify",
         "verify_jwt": false,
-        "auth": "(order_id, approval_token)",
+        "auth": "service-role key in apikey, and (order_id, approval_token). Internal: called by create-apparel-order",
         "writes": [
           "crf_apparel_orders.approval_email_sent_at"
         ],
@@ -186,6 +205,16 @@
         "title": "Order desk",
         "deploy": true,
         "note": "Unlinked and noindex. Inert until crf_config.operator_key is set."
+      },
+      {
+        "file": "sprockets.html",
+        "route": "/sprockets",
+        "title": "Sprocket and gearing calculator"
+      },
+      {
+        "file": "studio.html",
+        "route": "/studio",
+        "title": "Decal studio"
       }
     ],
     "external": [
@@ -198,11 +227,10 @@
         ]
       },
       {
-        "service": "Netlify",
+        "service": "Vercel",
         "objects": [
-          "Static site, archive deploy to POST /api/v1/sites/{id}/builds, multipart field named 'zip'",
-          "Deploy an explicit file list, never the whole folder: the legal pages sit in the same directory and must not ship until their four facts exist",
-          "The site is deployed by upload and deliberately not linked to the repository: a root netlify.toml belonging to another project would otherwise decide what gets published here"
+          "Project crf, deploys automatically on push to main of eoinmcgee1993/crf-builder",
+          "Everything in public/ is served: the legal pages stay in docs/crf/legal-drafts until the owner publishes them"
         ]
       },
       {
@@ -231,11 +259,11 @@
       ],
       "assert": "A2",
       "automatable": true,
-      "source": "BLUEPRINT.md#3.1-3.3"
+      "source": "supabase/migrations/ (CRF files, filename order)"
     },
     {
       "id": 3,
-      "action": "apply_rls_and_grants",
+      "action": "check_rls_and_grants",
       "connector": "supabase",
       "depends_on": [
         2
@@ -253,7 +281,7 @@
       ],
       "assert": "A4",
       "automatable": true,
-      "count": 3
+      "count": 7
     },
     {
       "id": 5,
@@ -280,7 +308,7 @@
     {
       "id": 7,
       "action": "deploy_static_site",
-      "connector": "netlify",
+      "connector": "vercel",
       "depends_on": [
         6
       ],
@@ -316,16 +344,16 @@
     },
     "A2": {
       "kind": "sql",
-      "expect": "4 tables and 2 trigger functions exist; crf_orders is empty"
+      "expect": "6 tables and 2 order-table trigger functions exist; crf_orders is empty"
     },
     "A3": {
       "kind": "sql",
-      "expect": "anon holds INSERT on exactly crf_orders and crf_order_files; crf_apparel_orders and crf_config have no anon grant, with crf_config RLS on and zero policies",
+      "expect": "anon holds INSERT on exactly crf_ecu_leads; no other CRF table has an anon grant, and crf_config has RLS on and zero policies",
       "query": "select table_name, privilege_type from information_schema.role_table_grants where table_schema='public' and grantee='anon' and table_name like 'crf%';"
     },
     "A4": {
       "kind": "http",
-      "expect": "six functions ACTIVE; an unsigned POST to stripe-webhook returns 400"
+      "expect": "seven functions ACTIVE; an unsigned POST to stripe-webhook returns 400"
     },
     "A5": {
       "kind": "external",
@@ -337,7 +365,7 @@
     },
     "A7": {
       "kind": "http",
-      "expect": "200 for /, /apparel, /ecu, /mods, /approve"
+      "expect": "200 for /, /apparel, /ecu, /mods, /approve, /desk, /sprockets, /studio"
     },
     "A8": {
       "kind": "sql",
@@ -351,7 +379,7 @@
   "invariants": [
     {
       "id": "I1",
-      "statement": "anon holds INSERT only on crf_orders and crf_order_files; it has no privilege on crf_apparel_orders or crf_config",
+      "statement": "anon holds INSERT only, on crf_ecu_leads; it has no privilege on any other CRF table",
       "check": "information_schema.role_table_grants"
     },
     {
@@ -366,8 +394,8 @@
     },
     {
       "id": "I4",
-      "statement": "no paid order missing its file",
-      "check": "select o.id from crf_orders o left join crf_order_files f on f.order_id=o.id where o.payment_status='paid' and f.order_id is null"
+      "statement": "no order paid in the last 24 months is missing its file",
+      "check": "select o.id from crf_orders o left join crf_order_files f on f.order_id=o.id where o.payment_status='paid' and f.order_id is null and o.paid_at > now() - interval '24 months'"
     },
     {
       "id": "I5",
@@ -412,7 +440,7 @@
     {
       "id": "G2",
       "severity": "blocking",
-      "item": "Legal pages written but unpublished pending four facts"
+      "item": "Legal pages written with all four facts filled in, unpublished pending the merchant name and the owner's go-ahead"
     },
     {
       "id": "G3",
@@ -420,19 +448,14 @@
       "item": "Approval email deployed but inert: needs a verified sending domain, which needs the name"
     },
     {
-      "id": "G4",
+      "id": "G7",
       "severity": "high",
-      "item": "Deploys are not automated: NETLIFY_AUTH_TOKEN is revoked so the Action's push trigger stays off. The site itself is current."
-    },
-    {
-      "id": "G6",
-      "severity": "low",
-      "item": "3D on-bike preview is a 2D silhouette; modeller brief written, not commissioned"
+      "item": "The racewear form collects no delivery address"
     }
   ],
   "not_part_of_this_system": [
     "supabase/functions/build-digital-asset",
     "supabase/functions/fulfill-order",
-    "root netlify.toml (publishes digital-renaissance/site)"
+    "root netlify.toml (publishes trading-dashboard)"
   ]
 }

@@ -89,18 +89,14 @@ Deno.serve(async (req: Request) => {
     supabase
       .from("crf_orders")
       .select(
-        "id, created_at, model, fulfilment, customer_name, customer_email, " +
-        "notes, payment_status, paid_at, stripe_session_id",
+        "id, created_at, model, fulfilment, customer_name, customer_email, notes, payment_status, paid_at, stripe_session_id",
       )
       .order("created_at", { ascending: false })
       .limit(LIMIT),
     supabase
       .from("crf_apparel_orders")
       .select(
-        "id, created_at, garment, club_name, customer_name, customer_email, " +
-        "unit_count, unit_price_cents, total_cents, currency, payment_status, " +
-        "paid_at, artwork_status, artwork_note, artwork_reviewed_at, " +
-        "approval_email_sent_at",
+        "id, created_at, garment, club_name, customer_name, customer_email, unit_count, unit_price_cents, total_cents, currency, payment_status, paid_at, artwork_status, artwork_note, artwork_reviewed_at, approval_email_sent_at",
       )
       .order("created_at", { ascending: false })
       .limit(LIMIT),

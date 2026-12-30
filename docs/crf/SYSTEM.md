@@ -34,19 +34,20 @@ back to their order is a link with a token in it.
 ```
   Browser (static HTML, no framework, no build step)
       │
-      │  1. POST /rest/v1/crf_orders           (anon key, INSERT only)
-      │  2. POST /rest/v1/crf_order_files      (anon key, INSERT only)
+      │  POST /functions/v1/create-kit-order       graphics kit + its SVG
+      │  POST /functions/v1/create-apparel-order   racewear, priced by the server
       │
       ▼
   Supabase Postgres ──────────────────────────────────────────────┐
       ▲                                                            │
-      │  RLS: INSERT-only policy for anon                          │
-      │  GRANTs: anon holds INSERT and nothing else                │
+      │  RLS: one anon policy, INSERT on crf_ecu_leads (ECU form)  │
+      │  GRANTs: anon holds that INSERT and nothing else           │
       │  BEFORE INSERT trigger: forces payment_status='unpaid'     │
       │                                                            │
       │                                                            │
   Edge Functions (Deno, service-role key, verify_jwt=false)        │
       │                                                            │
+      ├── create-*-order    ← browser. Validates, then inserts      │
       ├── stripe-webhook    ← Stripe. HMAC-verified. Marks paid ───┘
       ├── kit-download      ← browser. (order_id, token). Paid only
       └── apparel-approval  ← browser. (order_id, token). Artwork only
@@ -116,22 +117,28 @@ would otherwise be embedded verbatim into the SVG and into the database row.
 
 ### The on-bike preview
 
-`BIKE_SIDE` is a set of side-profile silhouettes of the same six parts, drawn in
-their own coordinate space. `buildBikePreview()` renders a simple chassis and
-fills each silhouette with the corresponding zone's design. It is a preview, not
-a render: it answers "does my design read from three metres away", which is the
-question people actually ask.
+The preview is a stock CRF250L with blank white plastics that the customer can
+turn. It is the same turntable as the Decal Studio, drawn by `bike/workshop.js`.
+`Workshop.CUT` holds one matrix per cut piece, fitted to that bike by outline
+and size. The fit has not been checked against a printed kit on a real bike.
 
-Two earlier attempts tried to rotate the flat cut geometry into a side view.
-Both looked wrong, because a cut file is a flattened shell — it does not project
-back to a side elevation. The separate silhouette set is the fix.
+### Decal Studio — `/studio`
+
+The customer adds up to six pictures, a number and a name, and the studio mixes
+them into one design across the whole bike, shown from any direction. The mix
+runs in the browser from a seed and calls no AI service. `bike/workshop.js`
+draws the bike; its pictures (`bike/workshop/`) were made with AI from a 3D
+model of the stock bike, and the page's Credits say so. "Order this kit" passes
+the design to the kit builder
+(`/#studio`), and ordering happens there. There is one checkout, not two.
 
 ### Ordering
 
-1. Insert into `crf_orders`: model, fulfilment (`digital`), name, email, notes,
-   zone state, and a `download_token` the browser generates with
-   `crypto.randomUUID()`.
-2. Insert the finished SVG into `crf_order_files`, keyed on the order id.
+1. Post the order and the finished SVG together to `create-kit-order`. It checks
+   the id, email, model, zones and file, allows five orders an hour per address,
+   and stores both rows. If the file cannot be stored the order row is removed.
+2. It returns a `download_token`, which the page keeps. That token is the
+   customer's only claim on the file.
 3. Show a Stripe Payment Link with `?client_reference_id=<order id>` appended.
 4. The customer pays. Stripe calls `stripe-webhook`, which marks the order paid.
 5. The customer presses **Check payment**. `kit-download` returns the SVG —
@@ -272,7 +279,8 @@ measured is indistinguishable from a forum post.
 
 ## 7. Data model
 
-Four tables, all prefixed `crf_`.
+Six tables, all prefixed `crf_`. Every one is created by a file in
+`supabase/migrations/`.
 
 **`crf_orders`** — graphics kit orders. Text primary key (`CRF-XXXXXXXX`),
 `model`, `fulfilment` (`physical`|`digital`), customer name and email, notes,
@@ -281,7 +289,9 @@ block: `payment_status` (`unpaid`|`paid`|`refunded`), `stripe_session_id`,
 `stripe_payment_intent`, `paid_at`.
 
 **`crf_order_files`** — the finished SVG, one row per order, `order_id` primary
-key with `ON DELETE CASCADE` back to `crf_orders`.
+key with `ON DELETE CASCADE` back to `crf_orders`. `bytes` is a **generated
+column**: Postgres refuses any insert that names it. `create-kit-order` did, so
+every kit order from 2 to 28 December 2026 failed with a 500.
 
 **`crf_apparel_orders`** — racewear orders. Same shape plus `garment`,
 `club_name`, `roster` jsonb, `unit_count`, `unit_price_cents`, `total_cents`,
@@ -296,6 +306,11 @@ the operator key. RLS on, **no policies at all**, and every grant revoked from
 read it. That is deliberate: it means the secret is rotatable with one UPDATE
 and never appears in a repository, an environment file or a deploy log.
 
+**`crf_ecu_leads`** — email addresses left on the ECU page.
+
+**`crf_order_rate_limits`** — hashed caller addresses and hourly counts, used by
+the two `create-*-order` functions.
+
 Indexes: `(payment_status, created_at DESC)` on both order tables for the
 operator's queue view, unique partial indexes on the tokens, `(id,
 approval_token)` for the approval lookup, and `customer_email` on `crf_orders`.
@@ -309,7 +324,7 @@ enforcement.
 
 | Rule | Enforced by |
 |---|---|
-| A visitor can create an order | RLS `INSERT` policy `WITH CHECK (true)`, for `anon` |
+| A visitor can create an order only through the site's checks | `create-kit-order` and `create-apparel-order` insert with the service-role key; `anon` has no grant on any order table |
 | A visitor cannot read any order | No `SELECT` grant to `anon`, and no `SELECT` policy |
 | A visitor cannot mark their own order paid | No `UPDATE` grant; **and** a `BEFORE INSERT` trigger that overwrites `payment_status`, `stripe_session_id`, `stripe_payment_intent`, `paid_at` on every insert |
 | A visitor cannot pre-approve their own artwork | Same trigger, which also forces `artwork_status='pending'` and clears the review fields |
@@ -331,21 +346,15 @@ would do the job; the second is there for the day the first is misconfigured.
 
 ## 9. Deploy mechanics
 
-The site is static. There is no build step, no bundler and no framework: five
-HTML files and a `kits/` image folder, zipped and posted to Netlify.
+The live site is served from a separate repository,
+`eoinmcgee1993/crf-builder`. Vercel deploys it on every push to `main`; there is
+nothing to run by hand. The pages are plain HTML in `public/`, and
+`next.config.mjs` maps `/`, `/apparel`, `/studio` and the rest onto them.
+Changing `crf-builder/` in *this* repository does not change the live site.
 
-The GitHub Action that used to do this (`.github/workflows/deploy-ecu-app.yml`)
-has its push trigger commented out because `NETLIFY_AUTH_TOKEN` was revoked. It
-is still callable by `workflow_dispatch`. Deploys are currently manual — the
-exact command is in the private infrastructure sheet and in `DEPLOYMENT.md`.
-
-Note the endpoint: `POST /api/v1/sites/{id}/builds` with the archive in a
-multipart field named `zip`. `/deploys` is refused.
-
-The repository root `netlify.toml` publishes `digital-renaissance/site`, which
-belongs to a different project in the same repository. That is why deploy
-previews on CRF pull requests sometimes fail for reasons that have nothing to do
-with the change.
+The backend is the other way round: `supabase/` here is the source of truth, and
+a merge does **not** deploy it. Functions and migrations are applied to the
+Supabase project separately.
 
 ---
 
@@ -356,9 +365,9 @@ belong to the digital-product project that shares this repository. They call
 Gemini, Resend and Lemon Squeezy and touch `scraped_signals` / `sales_funnels`.
 They are not part of the CRF site and nothing here calls them.
 
-The CRF Edge Functions are exactly six: `stripe-webhook`, `kit-download`,
-`apparel-approval`, `apparel-notify`, `create-apparel-order` and
-`admin-orders`.
+The CRF Edge Functions are exactly seven: `create-kit-order`,
+`create-apparel-order`, `stripe-webhook`, `kit-download`, `apparel-approval`,
+`apparel-notify` and `admin-orders`.
 
 ---
 
@@ -373,27 +382,17 @@ The CRF Edge Functions are exactly six: `stripe-webhook`, `kit-download`,
    and on their statement. Unrecognised descriptors are a leading cause of
    chargebacks, and a chargeback on a $39 file costs more than the sale. This
    is the naming decision arriving with a bill attached.
-3. **The legal pages are written but not published.** `privacy.html` and
-   `terms.html` are complete except for four facts held in `legal-details.js`:
-   entity, address, contact email, governing law. The file marks blanks in red
-   and shows a banner, so it cannot be published half-filled by accident. They
-   are not linked from any page and not in the deploy bundle.
+3. **The legal pages are written but not published.** All four facts are filled
+   in. What holds them back is the merchant name above, and that publishing puts
+   a personal address and email on a public page. That is the owner's decision.
+   They live in `legal-drafts/`, outside any publish root.
 4. **The approval notification is built but not switched on.** `apparel-notify`
    sends the approval link to the `customer_email` stored on the authenticated
    order row; the link is also shown on screen. It stays inert until three
    `crf_config` rows exist — a sending key, a from address and the site base
    URL.
-5. **The operator view is built but not switched on.** `desk.html` and
-   `admin-orders` are done; set `crf_config.operator_key` to enable it. The
-   page is unlinked and carries a noindex tag. It is not deployed yet — see
-   below.
-6. **No 3D preview.** The on-bike preview is a 2D silhouette. The real
-   thing needs a commissioned model — brief written, not commissioned. Stock
-   and AI-generated models fail on the UV layout, which is the one requirement
-   that matters, and their licences generally forbid serving the file to
-   visitors, which a web viewer does by definition.
-7. **Deploys are manual.** The site is current — six pages live, including
-   the order desk — but nothing publishes it automatically. The GitHub Action
-   still has its push trigger commented out because `NETLIFY_AUTH_TOKEN` is
-   revoked. Until that secret exists, every deploy is something a person (or
-   an assistant with the Netlify connector) has to ask for.
+5. **Nothing tells the operator an order arrived.** The order desk is live at
+   `/desk` (unlinked, noindex) and `crf_config.operator_key` is set, so it works,
+   but someone has to open it.
+6. **No purchase has ever completed.** Every step is tested on its own; a real
+   card payment through to a downloaded file is not.

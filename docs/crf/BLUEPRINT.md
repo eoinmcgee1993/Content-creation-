@@ -1,14 +1,14 @@
 # Deployment blueprint
 
 **Audience: a language model or an automation connector.** This file is written
-to be pasted into a model's context, or read by an agent, as the complete
-specification for standing this system up from nothing. It is self-contained —
-it does not assume the reader has seen the repository.
+to be pasted into a model's context, or read by an agent, together with the CRF
+files in `supabase/migrations/` and `supabase/functions/`, as the complete
+specification for standing this system up from nothing.
 
 `blueprint.json` alongside this file carries the same plan as structured data:
 resources, ordered steps, and post-conditions. Use the JSON to drive execution;
-use this file for the exact SQL, function source contracts and the reasoning
-behind each constraint.
+use this file for the function contracts and the reasoning behind each
+constraint.
 
 ---
 
@@ -23,9 +23,8 @@ Read this section before doing anything.
 2. **Never weaken the access rules in §3 to make a later step easier.** If a
    step appears to need `SELECT` for the `anon` role, the step is wrong, not the
    rule. Every read of an order happens inside an Edge Function.
-3. **Never commit a secret.** Exactly one secret is stored by this system, and
-   it is stored in a database row (§3.5), not in a file, an environment
-   variable or a CI variable.
+3. **Never commit a secret.** Every secret is a row in `crf_config` (§3.5), not a
+   file, an environment variable or a CI variable.
 4. **Substitute every `${...}` placeholder** from §1 before executing. Do not
    invent values for the legal fields in §6 — leave them blank and report them
    as outstanding. Fabricating a company address or a governing law in a privacy
@@ -45,11 +44,9 @@ Read this section before doing anything.
 | `${SUPABASE_PROJECT_REF}` | Supabase project reference | Supabase dashboard |
 | `${SUPABASE_URL}` | `https://${SUPABASE_PROJECT_REF}.supabase.co` | derived |
 | `${SUPABASE_PUBLISHABLE_KEY}` | Anon/publishable key. Safe in page source — it can only INSERT | Supabase → Settings → API |
-| `${NETLIFY_SITE_ID}` | Target site id | Netlify dashboard |
-| `${NETLIFY_AUTH_TOKEN}` | Personal access token, deploy only | Netlify → User settings → Applications |
 | `${STRIPE_PAYMENT_LINK}` | Payment Link URL for the digital kit | Stripe dashboard |
 | `${STRIPE_WEBHOOK_SECRET}` | `whsec_…` for the endpoint created in step 5 | Stripe → Developers → Webhooks |
-| `${SITE_HOST}` | Public hostname | domain registrar / Netlify |
+| `${SITE_HOST}` | Public hostname | domain registrar / Vercel |
 
 Service-role key: injected into Edge Functions automatically as
 `SUPABASE_SERVICE_ROLE_KEY`. Never place it in a page, a repository or a log.
@@ -58,11 +55,10 @@ Service-role key: injected into Edge Functions automatically as
 
 ## 2. Target architecture
 
-Static pages → Supabase Postgres (insert only) → Edge Functions (service role)
-→ Stripe. No server, no framework, no build step, no user accounts.
+Static pages → Edge Functions (service role) → Supabase Postgres, and Stripe. No server, no framework, no build step, no user accounts.
 
 ```
-browser ──INSERT──▶ crf_orders, crf_order_files
+browser ──POST───▶ /functions/v1/create-kit-order
 browser ──POST───▶ /functions/v1/create-apparel-order
 browser ──POST───▶ /functions/v1/kit-download        (order_id + download_token, paid only)
 browser ──POST───▶ /functions/v1/apparel-approval    (order_id + approval_token, artwork only)
@@ -76,151 +72,48 @@ else.**
 
 ## 3. Database
 
-Apply as one migration. Postgres 15+, Supabase.
+Postgres 15+, Supabase. **The SQL is in `supabase/migrations/`, not here.**
+Apply every file with `crf` in its name, plus `add_currency_to_apparel_orders`
+and `apparel_artwork_approval`, in filename order. Give those files to the
+executing agent along with this document.
+
+This section used to carry its own copy of the SQL. The copy said `bytes` was an
+ordinary column when the real one is generated, `create-kit-order` was written
+from the copy, and every kit order failed for four weeks. One source now.
+
+What the migrations must leave behind:
 
 ### 3.1 Tables
 
-```sql
-create table if not exists public.crf_orders (
-  id                    text primary key,
-  created_at            timestamptz not null default now(),
-  model                 text not null,
-  fulfilment            text not null check (fulfilment in ('physical','digital')),
-  customer_name         text not null,
-  customer_email        text not null,
-  notes                 text,
-  zones                 jsonb not null default '{}'::jsonb,
-  shipping_address      jsonb,
-  payment_status        text not null default 'unpaid'
-                          check (payment_status in ('unpaid','paid','refunded')),
-  stripe_session_id     text,
-  stripe_payment_intent text,
-  paid_at               timestamptz,
-  download_token        uuid
-);
-
-create table if not exists public.crf_order_files (
-  order_id   text primary key references public.crf_orders(id) on delete cascade,
-  svg        text not null,
-  bytes      integer,
-  created_at timestamptz not null default now()
-);
-
-create table if not exists public.crf_apparel_orders (
-  id                    text primary key,
-  created_at            timestamptz not null default now(),
-  garment               text not null,
-  club_name             text,
-  customer_name         text not null,
-  customer_email        text not null,
-  notes                 text,
-  zones                 jsonb not null default '{}'::jsonb,
-  roster                jsonb not null default '[]'::jsonb,
-  unit_count            integer not null default 0 check (unit_count >= 0),
-  unit_price_cents      integer not null default 0 check (unit_price_cents >= 0),
-  total_cents           integer not null default 0 check (total_cents >= 0),
-  currency              text not null default 'THB' check (currency in ('THB','USD')),
-  fx_usd_per_thb        numeric,
-  shipping_address      jsonb,
-  payment_status        text not null default 'unpaid'
-                          check (payment_status in ('unpaid','paid','refunded')),
-  stripe_session_id     text,
-  stripe_payment_intent text,
-  paid_at               timestamptz,
-  artwork_status        text not null default 'pending'
-                          check (artwork_status in ('pending','approved','changes_requested')),
-  artwork_note          text,
-  artwork_reviewed_at   timestamptz,
-  approval_token        uuid,
-  download_token        uuid
-);
-
-create table if not exists public.crf_config (
-  key        text primary key,
-  value      text not null,
-  updated_at timestamptz not null default now()
-);
-```
+| Table | Notes |
+|---|---|
+| `crf_orders` | Text id, no default. Holds `download_token` and the payment block |
+| `crf_order_files` | One row per order, cascades from it. **`bytes` is generated: never insert it** |
+| `crf_apparel_orders` | Text id. Prices in minor units. Holds both tokens, the artwork block and the payment block |
+| `crf_config` | Key/value. The only place secrets live |
+| `crf_ecu_leads` | Email capture on the ECU page |
+| `crf_order_rate_limits` | Hashed caller address and hourly count, used through `consume_crf_order_rate_limit()` |
 
 ### 3.2 Indexes
 
-```sql
-create index  if not exists crf_orders_status_idx          on public.crf_orders (payment_status, created_at desc);
-create index  if not exists crf_orders_email_idx           on public.crf_orders (customer_email);
-create unique index if not exists crf_orders_download_token_idx
-  on public.crf_orders (download_token) where download_token is not null;
-
-create index  if not exists crf_apparel_orders_status_idx   on public.crf_apparel_orders (payment_status, created_at desc);
-create index  if not exists crf_apparel_orders_approval_idx on public.crf_apparel_orders (id, approval_token);
-create unique index if not exists crf_apparel_orders_token_idx
-  on public.crf_apparel_orders (download_token) where download_token is not null;
-```
+Queue order `(payment_status, created_at desc)` on both order tables, unique
+partial indexes on the download tokens, `(id, approval_token)` on racewear.
 
 ### 3.3 Triggers — the browser cannot set its own state
 
-These exist because a client that can INSERT can choose the values it inserts.
-The trigger overwrites them regardless.
+A client that can INSERT can choose the values it inserts, so a `BEFORE INSERT`
+trigger on each order table overwrites the payment block, and on racewear the
+artwork block too. The racewear trigger also issues the id and both tokens.
 
-```sql
-create or replace function public.crf_orders_force_unpaid()
-returns trigger language plpgsql set search_path to '' as $$
-begin
-  new.payment_status        := 'unpaid';
-  new.stripe_session_id     := null;
-  new.stripe_payment_intent := null;
-  new.paid_at               := null;
-  return new;
-end;
-$$;
-
-create trigger crf_orders_force_unpaid_trg
-  before insert on public.crf_orders
-  for each row execute function public.crf_orders_force_unpaid();
-
-create or replace function public.crf_apparel_force_unpaid()
-returns trigger language plpgsql set search_path to '' as $$
-begin
-  new.payment_status        := 'unpaid';
-  new.stripe_session_id     := null;
-  new.stripe_payment_intent := null;
-  new.paid_at               := null;
-  new.artwork_status        := 'pending';
-  new.artwork_reviewed_at   := null;
-  new.artwork_note          := null;
-  return new;
-end;
-$$;
-
-create trigger crf_apparel_force_unpaid_trg
-  before insert on public.crf_apparel_orders
-  for each row execute function public.crf_apparel_force_unpaid();
-```
-
-`set search_path to ''` is required, not stylistic: without it a schema earlier
-on the search path can shadow a referenced function.
+`set search_path to ''` is required on every one, not stylistic: without it a
+schema earlier on the search path can shadow a referenced function.
 
 ### 3.4 RLS and grants — two independent layers
 
-```sql
-alter table public.crf_orders         enable row level security;
-alter table public.crf_order_files    enable row level security;
-alter table public.crf_apparel_orders enable row level security;
-alter table public.crf_config         enable row level security;
-
-create policy crf_orders_anon_insert         on public.crf_orders
-  for insert to anon with check (true);
-create policy crf_order_files_anon_insert    on public.crf_order_files
-  for insert to anon with check (true);
--- crf_config gets NO policy. That is the point.
-
-revoke all on public.crf_orders, public.crf_order_files,
-              public.crf_apparel_orders, public.crf_config
-  from anon, authenticated;
-
-grant insert on public.crf_orders         to anon, authenticated;
-grant insert on public.crf_order_files    to anon, authenticated;
--- crf_config: nothing to anon or authenticated, ever.
-```
+RLS is on for every table. `anon` may INSERT into `crf_ecu_leads`,
+and holds nothing else anywhere. Orders are created only by Edge Functions.
+`crf_config` and `crf_order_rate_limits` have **no policy and no grant**. That
+is the point.
 
 RLS and grants say the same thing twice on purpose. Either alone is sufficient;
 the second exists for the day the first is edited by mistake.
@@ -248,7 +141,7 @@ The same table holds the rest, all optional and all inert while unset:
 
 ## 4. Edge Functions
 
-All three: Deno, `verify_jwt = false`, service-role client, CORS
+All seven: Deno, `verify_jwt = false`, service-role client, CORS
 `Access-Control-Allow-Origin: *` with `content-type` allowed and `POST,OPTIONS`.
 
 `verify_jwt = false` is correct here and must not be "fixed". Stripe cannot
@@ -264,9 +157,10 @@ its own authentication, specified below.
   `|now − t| > 300` seconds.
 - **Read the body as raw text before parsing.** The signature covers the bytes
   as sent; re-serialising the JSON invalidates it.
-- **Acts only on** `type = 'checkout.session.completed'` **and**
-  `payment_status = 'paid'` **and** a present `client_reference_id`. Anything
-  else returns 200 with an `ignored` field — never an error, or Stripe retries
+- **Acts only on** `type = 'checkout.session.completed'`, `payment_status =
+  'paid'`, live mode, **the CRF Payment Link's own id, amount and currency**, and
+  a well-formed `client_reference_id`. Without the link check, anyone could put a
+  kit's order id on the cheapest link in the account. Anything else returns 200 with an `ignored` field — never an error, or Stripe retries
   forever.
 - **Effect:** sets `payment_status='paid'`, `stripe_session_id`,
   `stripe_payment_intent`, `paid_at` on the matching `crf_orders` row.
@@ -321,21 +215,34 @@ them turns the endpoint into an order-id oracle.
 
 ---
 
-### 4.3a `create-apparel-order`
+### 4.3a `create-kit-order`
+
+- **Request:** `POST {order_id, model, fulfilment, customer_name, customer_email,
+  notes?, zones, svg}`
+- **Authentication:** none, it is the public order endpoint. Five an hour per
+  address, over which it returns 429.
+- **Then:** validate the id shape, model, email and file (2 MB, no scripts or
+  external links), generate `download_token`, insert the order and then the file.
+  If the file fails, delete the order.
+- **Response:** 201 `{order_id, download_token}`; 400 invalid; 409 id already
+  used; 413 too large.
+
+### 4.3b `create-apparel-order`
 
 - **Request:** garment key, customer details, artwork metadata and roster.
 - **Authentication:** public function endpoint; `anon` has no direct insert
   grant on `crf_apparel_orders`.
 - **Then:** validate the garment, roster quantities, email and server-owned
-  pricing; insert through the service-role client. The database trigger
-  generates the order id, approval token and download token.
+  pricing; insert through the service-role client. The order id and both tokens
+  are generated on the server.
 - **Response:** `{order_id, approval_token}`. Caller-supplied ids and tokens
   are ignored.
 
 ### 4.4 `apparel-notify`
 
 - **Request:** `POST {order_id, token: uuid}`
-- **Authentication:** the pair `(id, approval_token)`.
+- **Authentication:** the service-role key in `apikey`, **and** the pair `(id,
+  approval_token)`. Internal: only `create-apparel-order` calls it.
 - **Sends** the approval notification to `customer_email` from the
   authenticated order row, never to an address supplied in the request. The
   approval link is also shown on the confirmation page.
@@ -361,20 +268,24 @@ them turns the endpoint into an order-id oracle.
 
 ## 5. Static site
 
-Six pages plus assets, deployed as a flat archive. No build.
+Eight customer pages plus assets, plain HTML. They live in `public/` of
+`eoinmcgee1993/crf-builder`.
 
 ```
-crf-builder/
+public/
   index.html      # graphics kit builder  → /
   apparel.html    # racewear builder      → /apparel
   ecu.html        # ECU template builder  → /ecu
   mods.html       # modifications guide   → /mods
   approve.html    # artwork approval      → /approve
   desk.html       # operator queue view   → /desk (unlinked, noindex)
+  sprockets.html  # gearing calculator    → /sprockets
+  studio.html     # decal studio          → /studio
   privacy.html    # §6 — hold until filled
   terms.html      # §6 — hold until filled
   legal-details.js
   kits/           # preset artwork + thumbnails
+  bike/           # turntable pictures and the engine that dresses them
 ```
 
 Page-level constants to substitute:
@@ -384,16 +295,16 @@ Page-level constants to substitute:
 | `index.html` | `SUPABASE_URL` | `${SUPABASE_URL}` |
 | `index.html` | `SUPABASE_KEY` | `${SUPABASE_PUBLISHABLE_KEY}` |
 | `index.html` | `STRIPE_LINKS.digital` | `${STRIPE_PAYMENT_LINK}` |
+| `index.html` | order function | `${SUPABASE_URL}/functions/v1/create-kit-order` |
 | `index.html` | `DOWNLOAD_FN` | `${SUPABASE_URL}/functions/v1/kit-download` |
 | `apparel.html` | Supabase URL / key | as above |
-| `apparel.html` | `CREATE_FN` | `${SUPABASE_URL}/functions/v1/create-apparel-order` |
+| `apparel.html` | `CREATE_APPAREL_ORDER_FN` | `${SUPABASE_URL}/functions/v1/create-apparel-order` |
 | `approve.html` | `FN` | `${SUPABASE_URL}/functions/v1/apparel-approval` |
-| `apparel.html` | `NOTIFY_FN` | `${SUPABASE_URL}/functions/v1/apparel-notify` |
+| `ecu.html` | lead endpoint | `${SUPABASE_URL}/rest/v1/crf_ecu_leads` |
 | `desk.html` | `FN` | `${SUPABASE_URL}/functions/v1/admin-orders` |
 
-The publishable key in page source is correct and intended: it can create the
-graphics-kit order and call public customer functions, but has no direct
-racewear insert grant or CRF table read.
+The publishable key in page source is correct and intended: it can call the
+public functions and insert, and cannot read any CRF table.
 
 **Checkout linking.** The kit page appends
 `?client_reference_id=<order id>` to the Payment Link. That parameter is the
@@ -402,33 +313,20 @@ payments succeed and no order is ever marked paid.
 
 ### Deploy
 
-```bash
-cd crf-builder
-zip -r site.zip index.html apparel.html ecu.html approve.html mods.html \
-       desk.html kits
-curl -X POST "https://api.netlify.com/api/v1/sites/${NETLIFY_SITE_ID}/builds" \
-  -H "Authorization: Bearer ${NETLIFY_AUTH_TOKEN}" \
-  -F "zip=@site.zip;type=application/zip"
-```
+Push to `main` of `eoinmcgee1993/crf-builder`. Vercel builds and publishes it.
+Extensionless routes come from `STATIC_PAGES` in `next.config.mjs`: a new page
+needs its name added there.
 
-Field name must be `zip`; endpoint must be `/builds`. `/deploys` is refused.
-
-Deploy an explicit list of files, never the whole folder: `privacy.html`,
-`terms.html` and `legal-details.js` live in the same directory and must not be
-published until §6 is satisfied.
-
-If the site is connected to a repository rather than deployed by upload, give
-it a base directory pointing at the site folder. A `netlify.toml` at the
-repository root belonging to another project will otherwise decide what gets
-published here.
+Everything in `public/` is served, so the legal drafts stay in
+`docs/crf/legal-drafts/` until §6 is satisfied.
 
 ---
 
 ## 6. Legal pages — do not fill these in
 
 `legal-details.js` exports four values: `entity`, `address`, `email`, `law`.
-They are facts about a real business. An agent must leave them blank and report
-them as outstanding.
+They are facts about a real business. On a rebuild, an agent must leave them
+blank and report them as outstanding.
 
 The file marks blanks in red and shows a page-wide banner, so a partially
 filled version is visibly broken rather than quietly wrong. Do not deploy
@@ -442,12 +340,12 @@ from the other pages until they are live.
 | # | Step | Depends on | Assertion (§8) |
 |---|---|---|---|
 | 1 | Create Supabase project, record ref and publishable key | — | A1 |
-| 2 | Apply §3.1–3.3 (tables, indexes, triggers) | 1 | A2 |
-| 3 | Apply §3.4 (RLS, policies, grants) | 2 | A3 |
-| 4 | Deploy the six Edge Functions, `verify_jwt=false` | 3 | A4 |
+| 2 | Apply the CRF migrations in filename order (§3) | 1 | A2 |
+| 3 | Check the access rules (§3.4) | 2 | A3 |
+| 4 | Deploy the seven Edge Functions, `verify_jwt=false` | 3 | A4 |
 | 5 | Create the Stripe Payment Link and the webhook endpoint pointing at `${SUPABASE_URL}/functions/v1/stripe-webhook`, subscribed to `checkout.session.completed` | 4 | A5 |
 | 6 | Write `${STRIPE_WEBHOOK_SECRET}` into `crf_config` (§3.5) | 5 | A6 |
-| 7 | Substitute page constants (§5) and deploy the archive | 6 | A7 |
+| 7 | Substitute page constants (§5) and push to the Vercel-connected repository | 6 | A7 |
 | 8 | End-to-end purchase with a real card, then refund | 7 | A8 |
 | 9 | Legal pages — **human only** (§6) | — | A9 |
 
@@ -458,17 +356,17 @@ from the other pages until they are live.
 Each must pass before the next step. A failure is a stop, not a retry loop.
 
 - **A1** — `${SUPABASE_URL}/rest/v1/` responds.
-- **A2** — All four tables exist; both trigger functions exist with
+- **A2** — All six tables exist; both trigger functions exist with
   `prosrc` containing `payment_status`; `select count(*) from crf_orders` = 0.
-- **A3** — This returns exactly two rows, both `INSERT`, for `crf_orders` and
-  `crf_order_files`, and none for `crf_apparel_orders` or `crf_config`:
+- **A3** — This returns exactly three rows, all `INSERT`, for `crf_orders`,
+  `crf_order_files` and `crf_ecu_leads`:
   ```sql
   select table_name, privilege_type
   from information_schema.role_table_grants
   where table_schema='public' and grantee='anon' and table_name like 'crf%';
   ```
   And `crf_config` has RLS enabled with zero policies.
-- **A4** — All six functions report status `ACTIVE`. An unsigned POST to
+- **A4** — All seven functions report status `ACTIVE`. An unsigned POST to
   `stripe-webhook` returns **400**, not 500 and not 200. A POST to
   `admin-orders` with any key returns **401** while `operator_key` is unset.
 - **A5** — Stripe shows the endpoint as enabled and a test delivery reaches the
@@ -478,7 +376,7 @@ Each must pass before the next step. A failure is a stop, not a retry loop.
   a row, and the value starts `whsec_`.
 - **A7** — Every page returns 200:
   ```bash
-  for p in "" apparel ecu mods approve; do
+  for p in "" apparel ecu mods approve desk sprockets studio; do
     curl -s -o /dev/null -w "$p %{http_code}\n" "https://${SITE_HOST}/$p"
   done
   ```
@@ -499,7 +397,8 @@ select id from crf_apparel_orders
 
 select o.id from crf_orders o
   left join crf_order_files f on f.order_id = o.id
- where o.payment_status='paid' and f.order_id is null;
+ where o.payment_status='paid' and f.order_id is null
+   and o.paid_at > now() - interval '24 months';  -- files are deleted after that
 ```
 
 ---
@@ -512,9 +411,9 @@ If you are driving this through tool connectors rather than a shell:
 |---|---|---|
 | 1 | Supabase | create project; read publishable key |
 | 2–3, 6 | Supabase | apply migration / execute SQL |
-| 4 | Supabase | deploy edge function ×3 |
+| 4 | Supabase | deploy edge function ×7 |
 | 5 | Stripe | create payment link; create webhook endpoint |
-| 7 | Netlify | deploy site archive |
+| 7 | GitHub → Vercel | push to `main`; Vercel deploys |
 | 8 | Stripe + Supabase | read checkout session; query order row |
 | 9 | — | human. Do not automate |
 
@@ -527,7 +426,7 @@ for assertions.
 
 If a later change breaks one of these, the change is wrong.
 
-1. The browser holds `INSERT` and nothing else. No `SELECT` grant to `anon`,
+1. The browser holds `INSERT` on `crf_ecu_leads` and nothing else. No `SELECT` grant to `anon`,
    ever, on any `crf_` table.
 2. `payment_status` is written by `stripe-webhook` alone, and only after
    signature verification.

@@ -2,8 +2,8 @@
 
 `privacy.html`, `terms.html` and `legal-details.js` live here, outside
 `crf-builder/`, and that location is the point. They used to sit next to the
-pages that ship, and they reached production twice that way: at the time of
-writing `https://crf-garage.netlify.app/privacy` was publicly serving a policy
+pages that ship, and they reached production twice that way: the old Netlify
+site publicly served a policy
 naming the data controller as `[LEGAL ENTITY NAME]` at `[REGISTERED ADDRESS]`,
 with the developer note "Before publishing: replace ..." visible on the page.
 
@@ -11,31 +11,44 @@ An ignore file would have prevented that. So would a careful deploy. Both had
 to be remembered every time, by whoever was deploying, on every host. Being
 outside the publish root does not.
 
-## What is missing
+## The four facts
 
-Four facts about the business. Until they exist these documents cannot be
-published, because a privacy policy whose data controller is a placeholder is
-worse than no privacy policy:
+All four are now set in `legal-details.js`:
 
-1. the legal entity name
-2. a registered or service address
-3. a contact email that reaches a person
-4. the governing law
+1. legal entity — Eoin McGee trading as StreetSweeperCustoms
+2. address — a Pattaya service address
+3. contact email
+4. governing law — Thailand
 
-They are blocked on the trading name, which is also what blocks the domain,
-the email sending domain and the merchant name a buyer sees at checkout.
+**Do not invent any of them, and do not change one without being told the new
+value.** `legal-details.js` renders a blank in red with a banner across the
+page, so a half-finished draft stays loud rather than plausible.
 
-**Do not invent any of them.** `legal-details.js` renders each blank in red
-with a banner across the page, so a half-finished draft is loud rather than
-plausible.
+Two things still gate publication, and neither is a blank to fill:
 
-## Publishing them, when those four facts exist
+- **The Stripe merchant name must match the entity above.** It does not yet.
+  A buyer whose card statement names something other than the seller their
+  terms name is the chargeback case `legal-details.js` exists to prevent.
+- **The contact email is a personal Gmail address.** That is a legitimate
+  choice for a sole trader and it is published as-is, but it goes on a public
+  document the moment these pages ship. Swap it for an address on the trading
+  domain if you would rather not have it there.
 
-1. Fill the placeholders in both documents.
-2. Check the factual claims still match the system. Both were written against
-   Netlify Forms and Netlify hosting; if the site has moved host, or the ECU
-   email capture has moved to Supabase, the "who processes your data" tables
-   are wrong and must be corrected before publishing.
-3. Move all three files into `crf-builder/`.
+The pages take the seller's identity from `legal-details.js`. With the script
+blocked, a reader sees `NOT SET` instead of a name, which is the failure this
+folder exists because of. So publishing includes writing the real values into the
+HTML. They are not written in here because this repository is public and
+`legal-details.js` already holds more personal detail than it should.
+
+## Publishing them
+
+1. Check the factual claims still match the system, especially the "who processes
+   your data" tables: hosting is Vercel, orders and ECU emails are in Supabase.
+2. Copy all three files into `public/` of the `eoinmcgee1993/crf-builder`
+   repository and add `privacy` and `terms` to `STATIC_PAGES` in its
+   `next.config.mjs`. Not into `crf-builder/` here, which is not what is served.
+3. In those copies, replace each `[… NOT SET]` with the value from
+   `legal-details.js`, so the pages name the seller without JavaScript.
 4. Link them from the page footers.
-5. Deploy, and confirm `/privacy` and `/terms` answer 200 with no red blanks.
+5. Push to `main`, and confirm `/privacy` and `/terms` answer 200 with no red
+   blanks.

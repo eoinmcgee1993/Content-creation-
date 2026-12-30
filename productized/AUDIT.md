@@ -54,8 +54,7 @@ supabase/functions/apparel-approval/index.ts       token-gated state machine, on
 supabase/functions/create-apparel-order/index.ts   server-owned order creation + pricing
 supabase/functions/apparel-notify/index.ts         idempotent transactional email
 supabase/functions/admin-orders/index.ts           operator read view, shared-secret auth
-docs/crf/BLUEPRINT.md §3                           crf_ tables, indexes, triggers, RLS, grants (exact SQL)
-supabase/migrations/003_crf_racewear_order_security.sql   the racewear order trigger
+supabase/migrations/*crf*.sql                       crf_ tables, indexes, triggers, RLS, grants
 crf-builder/*.html                                 reference client pattern (insert-only browser)
 docs/crf/BLUEPRINT.md, docs/crf/SYSTEM.md           the spec this was built and re-verified against
 ```
@@ -63,15 +62,14 @@ docs/crf/BLUEPRINT.md, docs/crf/SYSTEM.md           the spec this was built and 
 *Corrected 2026-09-25:* the first version of this list named
 `supabase/migrations/001_initial_schema.sql`, which belongs to a different
 project (`scraped_signals`, `sales_funnels`). The `crf_orders`,
-`crf_order_files` and `crf_config` DDL isn't in `supabase/migrations/` at
-all — it was applied to the live project directly and exists in the repo
-only as the SQL in `docs/crf/BLUEPRINT.md` §3. The release build assembles
-the kit's single migration from there.
+`crf_order_files` and `crf_config` DDL had been applied to the live project
+without being committed. It was recovered into `supabase/migrations/` on
+2026-12-28, and the kit now has its own single migration.
 
 **Why it clears the 70% bar, with evidence, not vibes:**
 
-- It's not a demo. `https://crf-garage.netlify.app` shipped on a live-mode
-  Stripe payment link. As of 2026-09-30 that link had recorded no purchase,
+- It's not a demo. `https://crf-eoins-projects-99ff5888.vercel.app` runs on a
+  live-mode Stripe payment link. As of 2026-12-28 it had recorded no purchase,
   so "shipped" is proven and "got paid" is not.
 - 10 of the 32 recent commits are dedicated security-narrowing passes, not
   feature work: *"Narrow the browser's database grants, and drop the testing
@@ -207,6 +205,8 @@ productized/
     SETUP.md                            — buyer-facing setup walkthrough
     GUMROAD_LISTING.md                  — the Gumroad product page copy
     PRICING_STRATEGY.md                 — the $49 pricing rationale and launch plan
+    supabase/                           — the product: one migration, six functions
+    client-pattern/                     — the two reference pages
   n8n-growth-fabric/
     README.md                           — the product README, ships with the workflows
     SETUP.md                            — per-pipeline credential/variable/placeholder walkthrough
@@ -214,11 +214,10 @@ productized/
     PRICING_STRATEGY.md                 — why $39, not $49 — and the later bundle plan
 ```
 
-The four files under `edgevault-fulfillment-kit/` are the complete package for
-Asset 1, written to ship alongside a copy of the six Edge Functions and the
-migration pulled out of `supabase/`. Nothing in `supabase/` or `crf-builder/`
-was changed to produce this — the source keeps running exactly as it does
-today; extraction is copy-out, not rewrite-in-place.
+`README.md`, `SETUP.md`, `supabase/` and `client-pattern/` are what the buyer
+gets. The listing and pricing files are for the seller and stay out of the zip.
+The kit's functions are copies: a fix to `supabase/functions/` here has to be
+made in the kit as well.
 
 The four files under `n8n-growth-fabric/` are the complete package for
 Asset 2, written against `n8n-workflows/*.json` and `database-schema.sql`.

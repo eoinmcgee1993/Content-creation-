@@ -35,8 +35,7 @@ didn't survive:
 - The Growth Fabric listing's "eight of ten templates" line was an invented
   statistic. It's gone.
 - *EdgeVault*'s file list named `001_initial_schema.sql`, which belongs to
-  another project. The kit's real schema only exists as SQL in
-  `docs/crf/BLUEPRINT.md` §3.
+  another project. The kit now has its own `0001_schema.sql`.
 
 ---
 
@@ -44,29 +43,20 @@ didn't survive:
 
 Neither product can be listed today. EdgeVault is closer.
 
-### EdgeVault — the release build doesn't exist yet
+### EdgeVault — built, not yet run on Supabase itself
 
-The package docs describe a zip that hasn't been assembled. In order:
+The migration, the six functions and the two reference pages are in
+`edgevault-fulfillment-kit/`, with the `{{PREFIX}}_` placeholder and no CRF or
+Honda wording. On 2026-12-28 they were run together locally (Postgres, PostgREST
+and Deno, with signed test events in place of Stripe): order, pay, download, and
+the attacks the README says it stops. Still to do:
 
-1. **New repo or folder, not this monorepo.** Copy the six Edge Functions
-   (`stripe-webhook`, `kit-download`, `apparel-approval`,
-   `create-apparel-order`, `apparel-notify`, `admin-orders`).
-2. **Rename `crf_` to the `{{PREFIX}}_` placeholder** across the SQL and all
-   six functions, as `SETUP.md` promises. Rename the apparel-specific
-   functions and strings too: `kit-download`'s attachment filename is still
-   `crf250l-kit-<id>.svg`.
-3. **Assemble one migration, `0001_schema.sql`,** from `docs/crf/BLUEPRINT.md`
-   §3 (tables, indexes, triggers, RLS, grants) plus the racewear trigger in
-   `supabase/migrations/003_crf_racewear_order_security.sql`. Do not ship
-   `001_initial_schema.sql`; it belongs to a different project.
-4. **Write the two reference pages** (`client-pattern/order-form.html`,
-   `download.html`). The README lists them, but they don't exist yet. Derive
-   them from the order and download flow in `crf-builder/index.html`, with
-   no CRF or Honda copy (trademark exposure, per `docs/crf/SYSTEM.md` §11).
-5. **Run `SETUP.md` end to end** on a fresh Supabase project in Stripe test
+1. **Run `SETUP.md` end to end** on a fresh Supabase project in Stripe test
    mode, then do one live purchase and a refund. Fix the guide wherever
    reality disagrees with it.
-6. **Fill in the listing placeholders.** These are yours to decide (§9).
+2. **Zip `README.md`, `SETUP.md`, `supabase/` and `client-pattern/`.** Leave out
+   the listing and pricing files.
+3. **Fill in the listing placeholders.** These are yours to decide (§9).
 
 ### Growth Fabric — the workflows have defects
 
@@ -323,8 +313,7 @@ ones guaranteed to spell the price right.
 
 ## 6. Launch sequence
 
-1. **EdgeVault release build** (§1). It's the only step with real
-   engineering left.
+1. **EdgeVault on a real Supabase project** (§1), then one live purchase.
 2. **Listing:** assets from §3, copy from the listing doc, then one test
    purchase.
 3. **Announce:** the Instagram plan in §4.

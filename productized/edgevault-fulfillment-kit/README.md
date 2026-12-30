@@ -9,7 +9,7 @@ Functions and one migration do all of the trusted work; your page does none
 of it.
 
 Extracted from a deployed system wired to a live-mode Stripe payment link —
-not a tutorial project. See `AUDIT.md` in the parent folder for the evidence.
+not a tutorial project.
 
 ---
 
@@ -43,7 +43,7 @@ misconfiguration doesn't undo it.
       ├── apparel-approval ← browser. (order_id, token). One-way approval
       │                       state machine; never touches payment state.
       ├── create-apparel-order ← browser. Server-owned pricing + row creation.
-      ├── apparel-notify   ← browser. Idempotent transactional email.
+      ├── apparel-notify   ← create-apparel-order only. Idempotent email.
       └── admin-orders     ← operator. Shared-secret read view, no tokens
                               in the response.
       │
@@ -84,6 +84,7 @@ don't care what called them.
 | A visitor cannot read any order back | No `SELECT` grant to `anon`; no `SELECT` policy exists |
 | A visitor cannot mark their own order paid | No `UPDATE` grant, **and** a `BEFORE INSERT` trigger overwrites the payment columns on every insert regardless of what the client sent |
 | Only Stripe can mark an order paid | `stripe-webhook` verifies `Stripe-Signature` as HMAC-SHA256 over `${timestamp}.${rawBody}`, compares in constant time, rejects anything older than 300 seconds |
+| A payment for something else can't unlock this order | `stripe-webhook` accepts only sessions from the Payment Link named in the config table |
 | Only the buyer can download their file | `kit-download` requires the `(order_id, token)` pair **and** `payment_status = 'paid'` |
 | An attacker can't tell a wrong order id from a wrong token | Both return an identical 404 — distinguishing them turns the endpoint into an order-id oracle |
 | The webhook signing secret never leaks into your repo or env | Stored in one config table with RLS on, zero policies, all grants revoked — readable only by a service-role client inside a function |
@@ -103,20 +104,21 @@ include user auth — orders are found by a token in a link, not a login.
 
 ## What you still have to do
 
-This is honest, not a hedge: two things are on you before this is "yours."
+This is honest, not a hedge: three things are on you before this is "yours."
 
 1. **Rename the `{{PREFIX}}` placeholder.** The source this was extracted
-   from used a domain-specific table prefix throughout — SQL, every function,
-   every comment. This package uses `{{PREFIX}}_orders`,
+   from used a domain-specific table prefix throughout. This package uses `{{PREFIX}}_orders`,
    `{{PREFIX}}_order_files`, `{{PREFIX}}_config` etc. as the placeholder; do
-   one project-wide find-and-replace to your own short prefix (`shop_`,
-   `kit_`, whatever) before your first deploy. Ten minutes, covered in
+   one project-wide find-and-replace to your own short prefix (`shop`,
+   `kit`, whatever) before your first deploy. Ten minutes, covered in
    `SETUP.md`.
 2. **Decide what "paid" unlocks.** `kit-download` ships as a working example
    (SVG file release). Swap the table/column names and the response body for
    whatever you're actually delivering — a signed download URL, a license
    key, a webhook to your fulfillment system. The gating pattern (token +
    `payment_status = 'paid'`) is the part that doesn't change.
+3. **Build the approval page, if you sell made-to-order work.** The functions
+   behind it are here; the page your customer approves on is not.
 
 Full walkthrough: see `SETUP.md`.
 
