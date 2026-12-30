@@ -165,7 +165,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const unitCount = cleanRoster.reduce((sum: number, r: any) => sum + r.qty, 0);
-  if (unitCount < 1 || unitCount > 9900) return json({ error: "Invalid rider quantities" }, 400);
+  // Above 9,000 the dearest order, pants sent overseas, overflows total_cents.
+  if (unitCount < 1 || unitCount > 9000) return json({ error: "Invalid rider quantities" }, 400);
   const unitPriceCents = unitPrice(garment.base, unitCount);
   const deliveryCents = deliveryPrice(shippingAddress.country, garment.kind, unitCount);
   const totalCents = unitPriceCents * unitCount + deliveryCents;
