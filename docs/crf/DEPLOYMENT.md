@@ -24,7 +24,7 @@ rework if done late come first.
 | Database | 6 tables, RLS on, triggers in place. Every one now has its migration in `supabase/migrations/`. All of them are applied |
 | Edge Functions | Seven CRF functions live |
 | Payments — kit | Stripe Payment Link live, webhook verified |
-| Payments — racewear | Manual invoice. No card path. The form collects a delivery address but does not price delivery |
+| Payments — racewear | Manual invoice. No card path. Delivery is added to the total: one price for Thailand, one for overseas |
 | `/desk` order desk | Live, 200 |
 | Approval email | Built; sends nothing until three `crf_config` rows exist |
 | Hosting | **Vercel.** Netlify is gone and `crf-garage.netlify.app` answers 404 everywhere |
@@ -336,5 +336,3 @@ That is the fastest way to stop taking money if something is wrong.
 2. The domain, then a verified sending address for the approval email.
 3. Whether to publish the legal pages with the address and email they contain.
 4. One real card purchase and refund (Phase 7, step 3).
-5. What racewear delivery costs. The page tells customers they will hear before
-   they pay, so each one has to be told.

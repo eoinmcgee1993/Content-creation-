@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
   const { data: order, error: readErr } = await supabase
     .from("crf_apparel_orders")
     .select(
-      "id, created_at, garment, club_name, customer_name, notes, zones, roster, unit_count, unit_price_cents, total_cents, currency, fx_usd_per_thb, artwork_status, artwork_note, artwork_reviewed_at, payment_status",
+      "id, created_at, garment, club_name, customer_name, notes, zones, roster, unit_count, unit_price_cents, delivery_cents, total_cents, currency, fx_usd_per_thb, artwork_status, artwork_note, artwork_reviewed_at, payment_status",
     )
     .eq("id", orderId)
     .eq("approval_token", token)

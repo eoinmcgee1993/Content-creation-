@@ -446,11 +446,6 @@
       "id": "G3",
       "severity": "high",
       "item": "Approval email deployed but inert: needs a verified sending domain, which needs the name"
-    },
-    {
-      "id": "G7",
-      "severity": "medium",
-      "item": "Racewear delivery is not priced: the page promises the cost before payment, so each customer has to be told"
     }
   ],
   "not_part_of_this_system": [
