@@ -11,7 +11,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST,OPTIONS",
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_BODY_CHARS = 250_000;
+const MAX_BODY_BYTES = 750_000;   // 250,000 Thai letters
 const FX_USD_PER_THB = 1 / 32.8;
 const GARMENTS: Record<string, { name: string; base: number; kind: "top" | "bottom" }> = {
   "mx-jersey": { name: "MX Race Jersey", base: 129000, kind: "top" },
@@ -79,6 +79,19 @@ function safeJsonSize(value: unknown, maxChars: number) {
   }
 }
 
+// Keeps at most maxBytes in memory and throws the rest away. req.text() would
+// hold the whole body, however big, and anyone can call this. Don't return at the
+// cap instead: Supabase then never sends the reply and the caller hangs.
+async function readBody(req: Request, maxBytes: number): Promise<string | null> {
+  const decoder = new TextDecoder();
+  let size = 0, text = "";
+  for await (const chunk of req.body ?? []) {
+    size += chunk.length;
+    if (size <= maxBytes) text += decoder.decode(chunk, { stream: true });
+  }
+  return size > maxBytes ? null : text + decoder.decode();
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -86,8 +99,8 @@ Deno.serve(async (req: Request) => {
 
   let body: any;
   try {
-    const raw = await req.text();
-    if (raw.length > MAX_BODY_CHARS) return json({ error: "Order details are too large" }, 413);
+    const raw = await readBody(req, MAX_BODY_BYTES);
+    if (raw === null) return json({ error: "Order details are too large" }, 413);
     body = JSON.parse(raw);
   } catch {
     return json({ error: "Invalid JSON" }, 400);

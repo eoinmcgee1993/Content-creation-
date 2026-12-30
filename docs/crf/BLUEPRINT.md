@@ -241,6 +241,8 @@ them turns the endpoint into an order-id oracle.
   are generated on the server.
 - **Response:** `{order_id, approval_token}`. Caller-supplied ids and tokens
   are ignored.
+- **Limits:** 750 KB for the whole request, then 413; three orders an hour per
+  address.
 
 ### 4.4 `apparel-notify`
 
