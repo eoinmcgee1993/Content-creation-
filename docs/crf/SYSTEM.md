@@ -175,6 +175,14 @@ Quantity tiers multiply the unit price: 1× at 1, 0.92 at 5, 0.84 at 10, 0.75 at
 from the rounded one on screen — otherwise the line items would not add up to
 the total and that is the sort of thing a club treasurer notices.
 
+The page opens on the StreetSweeper range: four designs (Stormveil, Ghost Flame,
+Hauntwire, Stealth) that need only a name, number, size and quantity per rider.
+The previews in `public/range/` come from `brand/build-worn.py` in the
+storefront repo and are screen-sized; they are not print files. "Your own
+artwork" opens the upload builder described below. The order keeps the design
+name, or the colours and a small JPEG of each placement, never the customer's
+original file, so that has to be asked for by email.
+
 Placement zones carry a real print area in centimetres (chest 28×20, back 30×34,
 sleeve 12×12, thigh 22×26, seat 26×22). Every upload is checked against
 `MIN_DPI = 150` for that physical size, and the customer is told before ordering
