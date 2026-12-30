@@ -221,9 +221,13 @@ them turns the endpoint into an order-id oracle.
   notes?, zones, svg}`
 - **Authentication:** none, it is the public order endpoint. Five an hour per
   address, over which it returns 429.
-- **Then:** validate the id shape, model, email and file (2 MB, no scripts or
-  external links), generate `download_token`, insert the order and then the file.
-  If the file fails, delete the order.
+- **Then:** validate the id shape, model, email and file, generate
+  `download_token`, insert the order and then the file. If the file fails, delete
+  the order.
+- **The file:** 2 MB at most (2.5 MB for the whole request), and only the drawing
+  tags listed in `DRAWING_TAGS`, with links that stay inside the file or are an
+  embedded picture. If the builder or studio starts using a new tag, deploy this
+  function with it first.
 - **Response:** 201 `{order_id, download_token}`; 400 invalid; 409 id already
   used; 413 too large.
 

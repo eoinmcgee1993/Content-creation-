@@ -38,17 +38,17 @@ function json(body: unknown, status: number, extra: Record<string, string> = {})
   });
 }
 
-// Stops reading at the cap. req.text() would load the whole body first, however
-// big, and anyone can call this.
+// Keeps at most maxBytes in memory and throws the rest away. req.text() would
+// hold the whole body, however big, and anyone can call this. Don't return at the
+// cap instead: Supabase then never sends the reply and the caller hangs.
 async function readBody(req: Request, maxBytes: number): Promise<string | null> {
   const decoder = new TextDecoder();
   let size = 0, text = "";
   for await (const chunk of req.body ?? []) {
     size += chunk.length;
-    if (size > maxBytes) return null;
-    text += decoder.decode(chunk, { stream: true });
+    if (size <= maxBytes) text += decoder.decode(chunk, { stream: true });
   }
-  return text + decoder.decode();
+  return size > maxBytes ? null : text + decoder.decode();
 }
 
 function getClientIp(req: Request): string {
