@@ -34,19 +34,18 @@ creates:
 - `{{PREFIX}}_config` — every secret this system uses, as key/value rows.
   **Nothing goes in an environment variable or a repo file.**
 - `{{PREFIX}}_order_rate_limits` — how many orders each (hashed) address has
-  sent this hour.
+  sent this hour. The limits are in the two `create-…-order` functions.
 
 **Verify:** `select count(*) from {{PREFIX}}_orders;` returns `0`, not an
 error.
 
 ## 2. Check that access is locked down
 
-The migration already did this: row-level security on every table, every default
-grant taken back, and one permission handed to the browser. Prove it before you
-continue.
+The migration already did this: row-level security on every table, no policies,
+and every default grant taken back. The browser can reach the functions and
+nothing else. Prove it before you continue.
 
-**Verify the grants** — this must return exactly two rows, both `INSERT`, for
-`{{PREFIX}}_orders` and `{{PREFIX}}_order_files`:
+**Verify the grants** — this must return no rows:
 
 ```sql
 select table_name, privilege_type
@@ -70,12 +69,14 @@ delete from public.{{PREFIX}}_orders where id = 'trigger-test';
 ```
 
 If either gives you anything else, stop and fix it before continuing. These are
-the two facts the whole kit exists to protect. Without the trigger, anyone can
-post an order marked `paid` and download the file for nothing.
+the two facts the whole kit exists to protect. With a grant, anyone can fill your
+database past the hourly limit. With a grant and no trigger, they can post an
+order marked `paid` and download the file for nothing.
 
 ## 3. Deploy the Edge Functions
 
 ```bash
+supabase functions deploy create-kit-order          --no-verify-jwt
 supabase functions deploy stripe-webhook          --no-verify-jwt
 supabase functions deploy kit-download             --no-verify-jwt
 supabase functions deploy apparel-approval          --no-verify-jwt
@@ -90,10 +91,13 @@ JWT, and your customers aren't signing in, so each function authenticates
 itself instead — that's what the token/signature checks in the code are
 doing.)
 
+Open `create-kit-order/index.ts` and put the names of what you sell in
+`PRODUCTS`. Anything else is refused. Your page sends the same name.
+
 If you use the made-to-order flow, open `create-apparel-order/index.ts` and
 replace the example catalogue and prices at the top with yours.
 
-**Verify:** all six report `ACTIVE` in the dashboard. A `POST` to `admin-orders`
+**Verify:** all seven report `ACTIVE` in the dashboard. A `POST` to `admin-orders`
 with any key returns **401** while you haven't set an operator key yet (step 6).
 
 ## 4. Create the Stripe Payment Link
@@ -114,7 +118,12 @@ open the link in the dashboard. You need it in step 6.
 Stripe dashboard → Developers → Webhooks → add endpoint:
 
 - URL: `https://<your-project>.supabase.co/functions/v1/stripe-webhook`
-- Event: `checkout.session.completed`
+- Events: `checkout.session.completed` and
+  `checkout.session.async_payment_succeeded`
+
+You need both. Cards settle at once, so the first event is enough. Bank debits
+and other slow methods settle days later, and only the second event says so.
+Without it those customers pay and their file never unlocks.
 
 Copy the signing secret (`whsec_...`) — you need it in the next step.
 
@@ -159,19 +168,17 @@ one of the two Stripe rows is missing.
 
 In your static page (or wherever you call these from), you need:
 
-- Your Supabase URL and **publishable** key (safe to expose — it can only
-  insert).
+- Your Supabase URL. No key: the page calls functions, which do their own
+  checks, and can't reach the tables.
 - The Payment Link URL from step 4.
 - The Edge Function URLs (`https://<project>.supabase.co/functions/v1/<name>`).
 
 The order of operations on the client:
 
-1. `INSERT` into `{{PREFIX}}_orders` with an `id` and a `download_token` your
-   page generates (`crypto.randomUUID()` for both). Send `Prefer:
-   return=minimal`: the browser can't read the row back, and asking to makes the
-   insert fail. Keep the token, because nothing will ever send it to you again.
-2. `INSERT` the deliverable into `{{PREFIX}}_order_files`: `order_id` and `svg`
-   only. `bytes` is worked out by the database and refuses to be set.
+1. `POST` to `create-kit-order` with `{product, customer_name, customer_email,
+   svg}`, plus `notes` and `zones` if you use them. It saves the order and its
+   file together and returns `{order_id, download_token}`.
+2. Keep the token, because nothing will ever send it to you again.
 3. Redirect to the Payment Link with `?client_reference_id=<order id>`
    appended.
 4. Customer pays. Stripe calls `stripe-webhook`. Order flips to `paid`.
@@ -223,6 +230,12 @@ select o.id from {{PREFIX}}_orders o
 - **Webhook returns 200 but says `payment does not match this product`.** The
   `stripe_payment_link_id` row isn't the link the customer paid through. Test and
   live links have different ids.
+- **Webhook returns 200 but says `payment has not settled yet`.** The customer
+  used a slow method such as a bank debit. The order unlocks when Stripe sends
+  `checkout.session.async_payment_succeeded`. If it never does, that event is
+  missing from the endpoint in step 5.
+- **Ordering returns 429.** That address has sent five orders this hour. Change
+  `p_limit` in `create-kit-order` if real customers hit it.
 - **Payment succeeds but the order never flips to paid.** Check that
   `client_reference_id` actually made it onto the Payment Link URL (step 4).
   This is the single most common integration mistake with this pattern.

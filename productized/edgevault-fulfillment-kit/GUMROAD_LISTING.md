@@ -11,7 +11,7 @@ Paste the sections below directly into the Gumroad product editor. Swap
 
 ## One-line pitch (for the Gumroad card / search results)
 
-Sell a digital product through Stripe with no backend to run — six
+Sell a digital product through Stripe with no backend to run — seven
 Supabase Edge Functions handle payment verification, token-gated delivery,
 and approval flows, security-hardened over real production use.
 
@@ -44,8 +44,10 @@ should be:
 ### What EdgeVault is
 
 A working pattern, extracted from a deployed system wired to a live-mode
-Stripe payment link: your customer's browser can **create an
-order and nothing else**. It cannot read orders back, cannot mark itself
+Stripe payment link: your customer's browser can **ask for an
+order and nothing else**. It has no access to a single table, and each
+address can send only a few orders an hour. It cannot read orders back,
+cannot mark itself
 paid, cannot approve its own submitted artwork. Every one of those
 restrictions is enforced in the database itself — not just "the UI doesn't
 show a button for it" — so it holds even if someone opens dev tools and
@@ -55,15 +57,18 @@ Stripe pays. A signature-verified webhook is the *only* thing that can ever
 flip an order to `paid`. Your customer gets back a link with a token in it —
 no login, no account system — and that token is what unlocks their file.
 
-Six Supabase Edge Functions. One migration. Deno, no framework, no build
+Seven Supabase Edge Functions. One migration. Deno, no framework, no build
 step. Deploy it and it's the whole backend.
 
 ### What's included
 
-- **6 Edge Functions**, fully commented, explaining *why* each check exists,
+- **7 Edge Functions**, fully commented, explaining *why* each check exists,
   not just what it does:
+  - `create-kit-order` — checks each order and its file, and limits how many
+    one address can send in an hour.
   - `stripe-webhook` — HMAC-SHA256 signature verification, constant-time
-    comparison, 5-minute replay window, correct retry behavior on failure.
+    comparison, 5-minute replay window, correct retry behavior on failure,
+    and support for bank payments that settle days later.
   - `kit-download` — token + paid-status gated file release.
   - `apparel-approval` — a one-way approval state machine driven entirely
     by a link token, never touches payment state.
@@ -71,9 +76,9 @@ step. Deploy it and it's the whole backend.
   - `apparel-notify` — idempotent transactional email (sends once, ever).
   - `admin-orders` — a shared-secret operator view that can't leak
     customer download/approval links.
-- **1 SQL migration**: tables, indexes, row-level security policies,
-  database grants, and `BEFORE INSERT` triggers that make the payment and
-  approval columns physically un-forgeable by a client insert.
+- **1 SQL migration**: tables, indexes, row-level security with every browser
+  grant removed, and `BEFORE INSERT` triggers that make the payment and
+  approval columns impossible to set on insert.
 - **2 reference HTML pages** showing the client-side calls, unstyled —
   a starting point, not a themed storefront to fight with.
 - **A setup walkthrough** that takes you from an empty Supabase project to
@@ -120,7 +125,7 @@ before launch, same as you would for any payment code.
 
 ### What happens after purchase
 
-You get a zip with the six functions, the migration, the two reference
+You get a zip with the seven functions, the migration, the two reference
 pages, and the full setup walkthrough (`README.md` + `SETUP.md`). Follow it
 top to bottom; each step has a verification check before you move to the
 next one.

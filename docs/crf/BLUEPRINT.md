@@ -358,8 +358,7 @@ Each must pass before the next step. A failure is a stop, not a retry loop.
 - **A1** — `${SUPABASE_URL}/rest/v1/` responds.
 - **A2** — All six tables exist; both trigger functions exist with
   `prosrc` containing `payment_status`; `select count(*) from crf_orders` = 0.
-- **A3** — This returns exactly three rows, all `INSERT`, for `crf_orders`,
-  `crf_order_files` and `crf_ecu_leads`:
+- **A3** — This returns exactly one row, `INSERT` on `crf_ecu_leads`:
   ```sql
   select table_name, privilege_type
   from information_schema.role_table_grants
