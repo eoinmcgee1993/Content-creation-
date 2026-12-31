@@ -18,6 +18,9 @@ verify_jwt = false
 [functions.apparel-approval]
 verify_jwt = false
 
+[functions.apparel-checkout]
+verify_jwt = false
+
 [functions.admin-orders]
 verify_jwt = false
 
