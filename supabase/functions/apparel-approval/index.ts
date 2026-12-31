@@ -35,6 +35,18 @@ function json(body: unknown, status: number) {
   });
 }
 
+// Tells the page whether to offer the card button. Without a Stripe key
+// apparel-checkout cannot open a card page, so the button stays hidden.
+async function cardReady(order: { artwork_status: string; payment_status: string }) {
+  if (order.artwork_status !== "approved" || order.payment_status !== "unpaid") return false;
+  const { data } = await supabase
+    .from("crf_config")
+    .select("value")
+    .eq("key", "stripe_secret_key")
+    .maybeSingle();
+  return Boolean(data?.value.trim());
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -73,7 +85,7 @@ Deno.serve(async (req: Request) => {
   }
   if (!order) return json({ error: "No such order" }, 404);
 
-  if (action === "view") return json({ order }, 200);
+  if (action === "view") return json({ order, card_ready: await cardReady(order) }, 200);
 
   // Approval is a one-way door: once the customer has approved, the order goes
   // into production and re-deciding it here would misrepresent what they
@@ -102,5 +114,6 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Could not record that. Try again." }, 500);
   }
 
-  return json({ order: { ...order, ...updated } }, 200);
+  const current = { ...order, ...updated };
+  return json({ order: current, card_ready: await cardReady(current) }, 200);
 });

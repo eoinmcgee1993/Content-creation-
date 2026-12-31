@@ -62,6 +62,7 @@ browser ──POST───▶ /functions/v1/create-kit-order
 browser ──POST───▶ /functions/v1/create-apparel-order
 browser ──POST───▶ /functions/v1/kit-download        (order_id + download_token, paid only)
 browser ──POST───▶ /functions/v1/apparel-approval    (order_id + approval_token, artwork only)
+browser ──POST───▶ /functions/v1/apparel-checkout    (order_id + approval_token, opens the card page)
 Stripe  ──POST───▶ /functions/v1/stripe-webhook      (HMAC-SHA256 signed)
 ```
 
@@ -136,12 +137,13 @@ The same table holds the rest, all optional and all inert while unset:
 | `notify_from` | its sender — needs a verified sending domain |
 | `site_base_url` | the base the emailed approval link is built from |
 | `operator_key` | the order desk |
+| `stripe_secret_key` | racewear card payments. Use a restricted live key with only **Checkout Sessions: Write**, from the account that owns the webhook |
 
 ---
 
 ## 4. Edge Functions
 
-All seven: Deno, `verify_jwt = false`, service-role client, CORS
+All eight: Deno, `verify_jwt = false`, service-role client, CORS
 `Access-Control-Allow-Origin: *` with `content-type` allowed and `POST,OPTIONS`.
 
 `verify_jwt = false` is correct here and must not be "fixed". Stripe cannot
@@ -162,6 +164,9 @@ its own authentication, specified below.
   a well-formed `client_reference_id`. Without the link check, anyone could put a
   kit's order id on the cheapest link in the account. Anything else returns 200 with an `ignored` field — never an error, or Stripe retries
   forever.
+- **Racewear** (`client_reference_id` starts `CRFA-`): acts only if the session id
+  is the one `apparel-checkout` saved on that order, and the amount and currency
+  match the row. A kit link with a racewear id typed into it matches neither.
 - **Effect:** sets `payment_status='paid'`, `stripe_session_id`,
   `stripe_payment_intent`, `paid_at` on the matching `crf_orders` row.
 - **On a database write failure return 500**, deliberately, so Stripe retries
@@ -194,6 +199,21 @@ its own authentication, specified below.
 That last row is a requirement, not an implementation detail. Distinguishing
 them turns the endpoint into an order-id oracle.
 
+### 4.2b `apparel-checkout`
+
+- **Request:** `POST {order_id, token: uuid}`. **Response:** `{url}`, the Stripe
+  page to send the customer to. Amount, currency and return address never come
+  from the request.
+- **Authentication:** the pair `(id, approval_token)`.
+- **Refuses (409)** unless the order is `approved` and `unpaid`.
+- **One payable session per order.** An open session is handed out again; a
+  completed one returns 409 while the webhook catches up; only an expired one is
+  replaced. The id is saved with a compare-and-swap before the URL is returned.
+- **Writes only** `stripe_session_id`. Never `payment_status`.
+- **503** without `stripe_secret_key`; **502** if Stripe refuses or is down.
+- `Stripe-Version` is pinned. Stripe removed `payment_method_types` from this call
+  in `2026-09-30.endive`, so read its changelog before changing the version.
+
 ### 4.3 `apparel-approval`
 
 - **Request:** `POST {order_id, token: uuid, action: 'view'|'approve'|'request_changes', note?: string}`
@@ -208,7 +228,7 @@ them turns the endpoint into an order-id oracle.
 
 | Response | Meaning |
 |---|---|
-| 200 `{order}` | Read or write succeeded |
+| 200 `{order, card_ready}` | Read or write succeeded. `card_ready` tells the page to show the Pay button |
 | 400 | Bad JSON, missing pair, or unknown action |
 | 404 | No match |
 | 409 | Already approved |
@@ -317,6 +337,7 @@ Page-level constants to substitute:
 | `apparel.html` | Supabase URL / key | as above |
 | `apparel.html` | `CREATE_APPAREL_ORDER_FN` | `${SUPABASE_URL}/functions/v1/create-apparel-order` |
 | `approve.html` | `FN` | `${SUPABASE_URL}/functions/v1/apparel-approval` |
+| `approve.html` | `PAY_FN` | `${SUPABASE_URL}/functions/v1/apparel-checkout` |
 | `ecu.html` | lead endpoint | `${SUPABASE_URL}/rest/v1/crf_ecu_leads` |
 | `desk.html` | `FN` | `${SUPABASE_URL}/functions/v1/admin-orders` |
 
@@ -359,7 +380,7 @@ from the other pages until they are live.
 | 1 | Create Supabase project, record ref and publishable key | — | A1 |
 | 2 | Apply the CRF migrations in filename order (§3) | 1 | A2 |
 | 3 | Check the access rules (§3.4) | 2 | A3 |
-| 4 | Deploy the seven Edge Functions, `verify_jwt=false` | 3 | A4 |
+| 4 | Deploy the eight Edge Functions, `verify_jwt=false` | 3 | A4 |
 | 5 | Create the Stripe Payment Link and the webhook endpoint pointing at `${SUPABASE_URL}/functions/v1/stripe-webhook`, subscribed to `checkout.session.completed` | 4 | A5 |
 | 6 | Write `${STRIPE_WEBHOOK_SECRET}` into `crf_config` (§3.5) | 5 | A6 |
 | 7 | Substitute page constants (§5) and push to the Vercel-connected repository | 6 | A7 |
@@ -382,7 +403,7 @@ Each must pass before the next step. A failure is a stop, not a retry loop.
   where table_schema='public' and grantee='anon' and table_name like 'crf%';
   ```
   And `crf_config` has RLS enabled with zero policies.
-- **A4** — All seven functions report status `ACTIVE`. An unsigned POST to
+- **A4** — All eight functions report status `ACTIVE`. An unsigned POST to
   `stripe-webhook` returns **400**, not 500 and not 200. A POST to
   `admin-orders` with any key returns **401** while `operator_key` is unset.
 - **A5** — Stripe shows the endpoint as enabled and a test delivery reaches the
