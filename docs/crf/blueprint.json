@@ -71,7 +71,7 @@
         "rls": true,
         "anon_grants": [],
         "policies": 0,
-        "note": "RLS on with zero policies and no grants: service-role only. Holds stripe_webhook_secret, resend_api_key, notify_from, site_base_url, operator_key."
+        "note": "RLS on with zero policies and no grants: service-role only. Holds stripe_webhook_secret, stripe_secret_key, resend_api_key, notify_from, site_base_url, operator_key."
       },
       {
         "name": "crf_ecu_leads",
@@ -128,6 +128,14 @@
           "crf_order_files.svg"
         ],
         "note": "Generates download_token. Deletes the order if the file cannot be stored."
+      },
+      {
+        "name": "apparel-checkout",
+        "verify_jwt": false,
+        "auth": "(order_id, approval_token)",
+        "writes": [
+          "crf_apparel_orders.stripe_session_id"
+        ]
       },
       {
         "name": "create-apparel-order",
@@ -353,7 +361,7 @@
     },
     "A4": {
       "kind": "http",
-      "expect": "seven functions ACTIVE; an unsigned POST to stripe-webhook returns 400"
+      "expect": "eight functions ACTIVE; an unsigned POST to stripe-webhook returns 400"
     },
     "A5": {
       "kind": "external",

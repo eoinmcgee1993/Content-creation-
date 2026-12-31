@@ -18,7 +18,7 @@ A static site that sells three things to owners of a Honda CRF250L / CRF300L:
 | # | Product | What the customer gets | How they pay |
 |---|---|---|---|
 | 1 | **Graphics kit** | A print-ready SVG cut file for their own design, laid out on the real vinyl outlines | Stripe, up front, file released on payment |
-| 2 | **Racewear** | Custom club jerseys / pants, quoted per roster | Quote → artwork approval → invoice. No card payment on the site yet |
+| 2 | **Racewear** | Custom club jerseys / pants, quoted per roster | Order → customer approves → card payment on Stripe. Until the Stripe key is saved, the owner asks for payment by email |
 | 3 | **ECU template** | A JSON tune template for launch control, decel pops and a bounce limiter | Free download. It is the lead product, not a paid one |
 
 Plus a **modifications guide** that exists to stop people hurting their engines,
@@ -50,10 +50,12 @@ back to their order is a link with a token in it.
       ├── create-*-order    ← browser. Validates, then inserts      │
       ├── stripe-webhook    ← Stripe. HMAC-verified. Marks paid ───┘
       ├── kit-download      ← browser. (order_id, token). Paid only
-      └── apparel-approval  ← browser. (order_id, token). Artwork only
+      ├── apparel-approval  ← browser. (order_id, token). Artwork only
+      └── apparel-checkout  ← browser. (order_id, token). Opens the card page
       │
       ▼
-  Stripe Payment Link, carrying client_reference_id = order id
+  Stripe: a Payment Link for kits, a page per order for racewear.
+  Both carry client_reference_id = order id
 ```
 
 Three properties fall out of that shape and everything else follows from them:
@@ -192,6 +194,13 @@ extra one, because postage goes up with weight. The owner set these on
 | Thailand | ฿80 | ฿15 | ฿40 |
 | Everywhere else | ฿1,100 | ฿150 | ฿400 |
 
+Card payment comes after approval, on `approve.html`. `apparel-checkout` opens a
+Stripe page for that order's exact total and saves the session id on the order
+before handing out the address. It never opens a second page while the first can
+still be paid, and `stripe-webhook` accepts only the saved session, so an order
+cannot be paid twice. The Pay button stays hidden until `stripe_secret_key`
+exists in `crf_config`.
+
 Placement zones carry a real print area in centimetres (chest 28×20, back 30×34,
 sleeve 12×12, thigh 22×26, seat 26×22). Every upload is checked against
 `MIN_DPI = 150` for that physical size, and the customer is told before ordering
@@ -317,8 +326,8 @@ every kit order from 2 to 28 December 2026 failed with a 500.
 `artwork_reviewed_at`, `approval_token` uuid, `approval_email_sent_at`.
 
 **`crf_config`** — a key/value table holding every secret this system has:
-the Stripe webhook signing secret, the email sending key and addresses, and
-the operator key. RLS on, **no policies at all**, and every grant revoked from
+the Stripe webhook signing secret, the Stripe key that opens racewear card
+pages, the email sending key and addresses, and the operator key. RLS on, **no policies at all**, and every grant revoked from
 `anon` and `authenticated`. Only a service-role key inside an Edge Function can
 read it. That is deliberate: it means the secret is rotatable with one UPDATE
 and never appears in a repository, an environment file or a deploy log.
@@ -382,9 +391,9 @@ belong to the digital-product project that shares this repository. They call
 Gemini, Resend and Lemon Squeezy and touch `scraped_signals` / `sales_funnels`.
 They are not part of the CRF site and nothing here calls them.
 
-The CRF Edge Functions are exactly seven: `create-kit-order`,
+The CRF Edge Functions are exactly eight: `create-kit-order`,
 `create-apparel-order`, `stripe-webhook`, `kit-download`, `apparel-approval`,
-`apparel-notify` and `admin-orders`.
+`apparel-checkout`, `apparel-notify` and `admin-orders`.
 
 ---
 

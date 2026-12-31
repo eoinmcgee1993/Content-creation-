@@ -2,8 +2,9 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 // Stripe webhook receiver for CRF Garage. This endpoint accepts only the
-// live $39 USD CRF graphics-kit Payment Link, not other products on the shared
-// Stripe account. Signature verification is performed over the raw body.
+// live $39 USD CRF graphics-kit Payment Link and the racewear card pages that
+// apparel-checkout opens, not other products on the shared Stripe account.
+// Signature verification is performed over the raw body.
 
 const TOLERANCE_SECONDS = 300;
 const CRF_PAYMENT_LINK_ID = "plink_1U1cIIF1FdEsYK5EPUNduuUz";
@@ -63,6 +64,48 @@ function response(body: unknown, status = 200) {
   });
 }
 
+// apparel-checkout saves the session id on the order before it hands out the
+// card page. A match therefore means we opened this session, for this order and
+// amount. A kit link with a racewear id typed into it does not match.
+async function racewearPaid(session: any, orderId: string) {
+  if (session.livemode !== true || session.mode !== "payment" || session.payment_status !== "paid") {
+    return response({ ignored: "not a completed live payment" });
+  }
+  const { data: order, error } = await supabase
+    .from("crf_apparel_orders")
+    .select("payment_status, stripe_session_id, total_cents, currency")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (error) {
+    console.error("racewear order lookup failed", error.message);
+    return new Response("Could not load order", { status: 500 });
+  }
+  if (
+    !order || order.stripe_session_id !== session.id ||
+    session.amount_total !== order.total_cents || session.currency !== order.currency.toLowerCase()
+  ) {
+    console.warn("racewear payment does not match its order", orderId, session.id);
+    return response({ ignored: "payment does not match the racewear order" });
+  }
+  if (order.payment_status === "paid") return response({ order: orderId, marked_paid: true, idempotent: true });
+  if (order.payment_status !== "unpaid") return response({ ignored: "order is not payable" });
+
+  const { error: updErr } = await supabase
+    .from("crf_apparel_orders")
+    .update({
+      payment_status: "paid",
+      stripe_payment_intent: session.payment_intent ?? null,
+      paid_at: new Date().toISOString(),
+    })
+    .eq("id", orderId)
+    .eq("payment_status", "unpaid");
+  if (updErr) {
+    console.error("failed to mark racewear order paid", orderId, updErr.message);
+    return new Response("Could not update order", { status: 500 });
+  }
+  return response({ order: orderId, marked_paid: true });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
@@ -94,6 +137,7 @@ Deno.serve(async (req: Request) => {
   if (event?.type !== "checkout.session.completed") return response({ ignored: event?.type ?? "unknown" });
   const session = event?.data?.object ?? {};
   const orderId = typeof session.client_reference_id === "string" ? session.client_reference_id : "";
+  if (orderId.startsWith("CRFA-")) return await racewearPaid(session, orderId);
 
   // Bind the event to the one configured CRF product and its live price.
   if (

@@ -22,9 +22,9 @@ rework if done late come first.
 | `/sprockets` gearing calculator | Live, 200 |
 | `privacy.html`, `terms.html` | Drafts moved to `docs/crf/legal-drafts/`, outside any publish root |
 | Database | 6 tables, RLS on, triggers in place. Every one now has its migration in `supabase/migrations/`. All of them are applied |
-| Edge Functions | Seven CRF functions live |
+| Edge Functions | Eight CRF functions live |
 | Payments — kit | Stripe Payment Link live, webhook verified |
-| Payments — racewear | Manual invoice. No card path. Delivery is added to the total: one price for Thailand, one for overseas |
+| Payments — racewear | Card payment is built and stays hidden until `stripe_secret_key` is saved in `crf_config`; until then, ask for payment by email. Not yet tried against the real Stripe. Delivery is added to the total: one price for Thailand, one for overseas |
 | `/desk` order desk | Live, 200 |
 | Approval email | Built; sends nothing until three `crf_config` rows exist |
 | Hosting | **Vercel.** Netlify is gone and `crf-garage.netlify.app` answers 404 everywhere |
@@ -288,7 +288,9 @@ Database invariants — all three must return zero rows:
 
 ```sql
 -- nothing paid without Stripe having said so
-select id from crf_orders where payment_status = 'paid' and stripe_session_id is null;
+select id from crf_orders where payment_status = 'paid' and stripe_session_id is null
+union all
+select id from crf_apparel_orders where payment_status = 'paid' and stripe_session_id is null;
 
 -- nothing approved without a recorded review time
 select id from crf_apparel_orders where artwork_status = 'approved' and artwork_reviewed_at is null;
@@ -326,7 +328,9 @@ future change must drop or narrow a column, ship it as two deploys, the code
 first and the schema change after it has been live long enough to be sure.
 
 **Stripe.** Payment Links can be deactivated in the dashboard without a deploy.
-That is the fastest way to stop taking money if something is wrong.
+That is the fastest way to stop taking money if something is wrong. For
+racewear, delete the `stripe_secret_key` row from `crf_config`: the Pay button
+disappears at once. Card pages already open still work for up to 24 hours.
 
 ---
 
@@ -336,3 +340,6 @@ That is the fastest way to stop taking money if something is wrong.
 2. The domain, then a verified sending address for the approval email.
 3. Whether to publish the legal pages with the address and email they contain.
 4. One real card purchase and refund (Phase 7, step 3).
+5. The Stripe key that switches on racewear card payments: a restricted live key
+   with only **Checkout Sessions: Write**, saved in `crf_config` as
+   `stripe_secret_key`.

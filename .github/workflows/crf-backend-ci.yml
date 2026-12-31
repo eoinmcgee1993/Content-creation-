@@ -23,7 +23,7 @@ jobs:
       - name: Type-check CRF Edge Functions
         run: |
           for fn in create-kit-order create-apparel-order apparel-notify apparel-approval \
-                    stripe-webhook kit-download admin-orders; do
+                    apparel-checkout stripe-webhook kit-download admin-orders; do
             npx --yes deno@2 check "supabase/functions/$fn/index.ts"
           done
 
