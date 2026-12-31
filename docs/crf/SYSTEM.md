@@ -183,6 +183,15 @@ artwork" opens the upload builder described below. The order keeps the design
 name, or the colours and a small JPEG of each placement, never the customer's
 original file, so that has to be asked for by email.
 
+Delivery is added to the total: the first garment, then a smaller amount for each
+extra one, because postage goes up with weight. The owner set these on
+31 December 2026:
+
+| | First garment | Each extra top | Each extra pants |
+|---|---|---|---|
+| Thailand | ฿80 | ฿15 | ฿40 |
+| Everywhere else | ฿1,100 | ฿150 | ฿400 |
+
 Placement zones carry a real print area in centimetres (chest 28×20, back 30×34,
 sleeve 12×12, thigh 22×26, seat 26×22). Every upload is checked against
 `MIN_DPI = 150` for that physical size, and the customer is told before ordering
@@ -302,7 +311,7 @@ column**: Postgres refuses any insert that names it. `create-kit-order` did, so
 every kit order from 2 to 28 December 2026 failed with a 500.
 
 **`crf_apparel_orders`** — racewear orders. Same shape plus `garment`,
-`club_name`, `roster` jsonb, `unit_count`, `unit_price_cents`, `total_cents`,
+`club_name`, `roster` jsonb, `unit_count`, `unit_price_cents`, `delivery_cents`, `total_cents`,
 `currency` (`THB`|`USD`), `fx_usd_per_thb`, and the artwork block:
 `artwork_status` (`pending`|`approved`|`changes_requested`), `artwork_note`,
 `artwork_reviewed_at`, `approval_token` uuid, `approval_email_sent_at`.

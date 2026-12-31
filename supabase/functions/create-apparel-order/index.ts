@@ -26,6 +26,13 @@ const TIERS = [
   { min: 20, mult: 0.75 },
   { min: 50, mult: 0.68 },
 ];
+// Delivery in satang: the first garment, then each extra one. Pants cost more
+// because they weigh more. apparel.html shows its own copy of these figures and
+// of the Thailand test, so change both together.
+const DELIVERY = {
+  thailand: { first: 8000, top: 1500, bottom: 4000 },
+  overseas: { first: 110000, top: 15000, bottom: 40000 },
+};
 const SIZES_TOP = new Set(["YS", "YM", "YL", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"]);
 const SIZES_BOTTOM = new Set(['20"', '22"', '24"', '26"', '28"', '30"', '32"', '34"', '36"', '38"', '40"']);
 
@@ -69,6 +76,11 @@ function unitPrice(base: number, count: number) {
   let mult = TIERS[0].mult;
   for (const tier of TIERS) if (count >= tier.min) mult = tier.mult;
   return Math.round(base * mult / 100) * 100;
+}
+
+function deliveryPrice(country: string, kind: "top" | "bottom", count: number) {
+  const rate = DELIVERY[/^(thailand|ประเทศไทย|ไทย)$/i.test(country) ? "thailand" : "overseas"];
+  return rate.first + rate[kind] * (count - 1);
 }
 
 function safeJsonSize(value: unknown, maxChars: number) {
@@ -153,9 +165,11 @@ Deno.serve(async (req: Request) => {
   }
 
   const unitCount = cleanRoster.reduce((sum: number, r: any) => sum + r.qty, 0);
-  if (unitCount < 1 || unitCount > 9900) return json({ error: "Invalid rider quantities" }, 400);
+  // Above 9,000 the dearest order, pants sent overseas, overflows total_cents.
+  if (unitCount < 1 || unitCount > 9000) return json({ error: "Invalid rider quantities" }, 400);
   const unitPriceCents = unitPrice(garment.base, unitCount);
-  const totalCents = unitPriceCents * unitCount;
+  const deliveryCents = deliveryPrice(shippingAddress.country, garment.kind, unitCount);
+  const totalCents = unitPriceCents * unitCount + deliveryCents;
 
   try {
     const rate = await takeRateLimit(getClientIp(req));
@@ -191,6 +205,7 @@ Deno.serve(async (req: Request) => {
       roster: cleanRoster,
       unit_count: unitCount,
       unit_price_cents: unitPriceCents,
+      delivery_cents: deliveryCents,
       total_cents: totalCents,
       currency: "THB",
       fx_usd_per_thb: FX_USD_PER_THB,
@@ -229,6 +244,7 @@ Deno.serve(async (req: Request) => {
     order_id: data.id,
     approval_token: data.approval_token,
     unit_price_cents: unitPriceCents,
+    delivery_cents: deliveryCents,
     total_cents: totalCents,
     currency: "THB",
     fx_usd_per_thb: FX_USD_PER_THB,

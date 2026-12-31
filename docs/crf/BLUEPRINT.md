@@ -239,11 +239,14 @@ them turns the endpoint into an order-id oracle.
 - **Then:** validate the garment, roster quantities, email and server-owned
   pricing; insert through the service-role client. The order id and both tokens
   are generated on the server.
-- **Response:** `{order_id, approval_token}`. Caller-supplied ids and tokens
-  are ignored.
+- **Response:** `{order_id, approval_token, unit_price_cents, delivery_cents,
+  total_cents, …}`. Caller-supplied ids, tokens and prices are ignored.
 - **`shipping_address`:** `address`, `city`, `postcode`, `country`, `phone`. All
   required except `postcode`. The approval endpoint does not return it, because
   approval links get forwarded around a club; only the order desk shows it.
+- **Delivery:** worked out here from `country` and the garment count, stored in
+  `delivery_cents` and included in `total_cents`. "Thailand", "ไทย" and
+  "ประเทศไทย" get the Thailand price; anything else is overseas.
 - **`zones`:** `design` for a range order, or `colours` plus one entry per
   artwork placement. Each placement carries `preview`, a small JPEG; the
   customer's original file is not stored, so ask for it by email.
