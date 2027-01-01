@@ -14,7 +14,7 @@ const SUB_TABS = [
 ];
 
 export default function RevenueTab({
-  treasury, withdrawTreasury, mrr, arr, churnRate, ltv, revenueHistory,
+  treasury, resetTreasury, mrr, arr, revenueHistory,
   guildUsers, perfFeePct, setPerfFee, markupPct, setMarkup, licenseFee, setLicense,
   affiliates, setAffiliates, newAffCode, setNewAffCode, generateAffiliate,
   billingHistory, setBillingHistory, upgradeMember, notify,
@@ -40,20 +40,20 @@ export default function RevenueTab({
             <Card gold>
               <p className="text-[9px] text-[#D4AF37] uppercase tracking-widest font-mono mb-1">Medici Treasury</p>
               <p className="text-2xl font-bold font-mono text-emerald-400">${treasury.toLocaleString()}</p>
-              <p className="text-[10px] text-slate-500 font-mono mt-1">Accrued USDT revenue</p>
-              <button onClick={withdrawTreasury}
+              <p className="text-[10px] text-slate-500 font-mono mt-1">Simulated revenue</p>
+              <button onClick={resetTreasury}
                 className="mt-3 w-full py-1.5 rounded border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-mono hover:bg-amber-950/30 transition-all">
-                Disburse to Vault →
+                Reset to $0
               </button>
             </Card>
-            <StatBox label="Monthly Recurring Revenue" value={`$${mrr.toLocaleString()}`} color="text-[#D4AF37]" delta={12.4} />
-            <StatBox label="Annual Run Rate"            value={`$${arr.toLocaleString()}`} color="text-purple-400" delta={12.4} />
-            <StatBox label="Avg. LTV"                   value={`$${ltv.toLocaleString()}`} color="text-blue-400" sub={`${churnRate}% monthly churn`} />
+            <StatBox label="Monthly Recurring Revenue" value={`$${mrr.toLocaleString()}`} color="text-[#D4AF37]" />
+            <StatBox label="Annual Run Rate"            value={`$${arr.toLocaleString()}`} color="text-purple-400" />
+            <StatBox label="Avg. per Member"            value={`$${Math.round(mrr / guildUsers.length).toLocaleString()}`} color="text-blue-400" sub="per month" />
           </div>
 
           {/* MRR bar chart */}
           <Card gold>
-            <p className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-4">MRR Growth (6 months)</p>
+            <p className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-4">Sample MRR (6 months)</p>
             <div className="flex items-end gap-3 h-32 px-2">
               {revenueHistory.map((m, i) => {
                 const maxMrr = Math.max(...revenueHistory.map(r => r.mrr));
@@ -70,26 +70,6 @@ export default function RevenueTab({
             </div>
           </Card>
 
-          {/* Revenue breakdown */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {[
-              { label: 'Subscription MRR',  value: `$${mrr}`,                           pct: '45%', color: '#D4AF37' },
-              { label: 'Markup Revenue',    value: `$${Math.round(treasury * 0.38)}`,   pct: '38%', color: '#627EEA' },
-              { label: 'Performance Share', value: `$${Math.round(treasury * 0.17)}`,   pct: '17%', color: '#14F195' },
-            ].map(({ label, value, pct, color }) => (
-              <div key={label} className="bg-slate-900/50 rounded-lg p-4 border border-slate-800/50">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-[10px] text-slate-400 font-mono uppercase tracking-wider">{label}</p>
-                  <span className="text-[9px] font-mono px-1.5 py-0.5 rounded" style={{ color, background: `${color}18`, border: `1px solid ${color}40` }}>{pct}</span>
-                </div>
-                <p className="text-xl font-bold font-mono text-white">{value}</p>
-                <div className="mt-2 h-1 bg-slate-800 rounded-full overflow-hidden">
-                  <div className="h-full rounded-full transition-all" style={{ width: pct, background: color }} />
-                </div>
-              </div>
-            ))}
-          </div>
-
           {/* Fee sliders */}
           <Card>
             <p className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-4">Revenue Model Configuration</p>
@@ -97,7 +77,7 @@ export default function RevenueTab({
               {[
                 { label: 'Performance Profit Share', val: `${perfFeePct}%`,           min: 5,    max: 50,  step: 1,    value: perfFeePct,  set: setPerfFee, hint: 'Applied to positive PnL realised by copy-trade users.' },
                 { label: 'Execution Spread Markup',  val: `${markupPct.toFixed(2)}%`, min: 0.01, max: 1,   step: 0.01, value: markupPct,   set: setMarkup,  hint: 'Applied to every executed lot from guild members.' },
-                { label: 'License Subscription',     val: `$${licenseFee}/mo`,        min: 49,   max: 999, step: 10,   value: licenseFee,  set: setLicense, hint: 'Flat monthly fee for standard guild access.' },
+                { label: 'Licence Subscription',     val: `$${licenseFee}/mo`,        min: 49,   max: 999, step: 10,   value: licenseFee,  set: setLicense, hint: 'Flat monthly fee for standard guild access.' },
               ].map(({ label, val, min, max, step, value, set, hint }) => (
                 <div key={label}>
                   <div className="flex justify-between mb-1">
@@ -132,7 +112,7 @@ export default function RevenueTab({
             })}
           </div>
           <Card gold>
-            <p className="text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-4">Member Subscriptions</p>
+            <p className="text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-4">Member Subscriptions (sample members)</p>
             <div className="space-y-3">
               {guildUsers.map(user => {
                 const t = TIERS[user.tier];
@@ -157,12 +137,12 @@ export default function RevenueTab({
                         {user.tier === 'apprentice' && (
                           <button onClick={() => upgradeMember(user.id, 'master')}
                             className="px-3 py-1 text-[10px] font-mono rounded border border-amber-500/40 text-amber-300 bg-amber-950/20 hover:bg-amber-950/40 transition-all">
-                            ↑ Upgrade to Master (+${149 - 49}/mo)
+                            Upgrade to Master (+${149 - 49}/mo)
                           </button>
                         )}
                         <button onClick={() => upgradeMember(user.id, 'sovereign')}
                           className="px-3 py-1 text-[10px] font-mono rounded border border-purple-500/40 text-purple-300 bg-purple-950/20 hover:bg-purple-950/40 transition-all">
-                          ↑ Upgrade to Sovereign (+${TIERS.sovereign.price - t.price}/mo)
+                          Upgrade to Sovereign (+${TIERS.sovereign.price - t.price}/mo)
                         </button>
                       </div>
                     )}
@@ -183,7 +163,7 @@ export default function RevenueTab({
             <StatBox label="Pending Payout"          value={`$${affiliates.reduce((a, x) => a + x.pending, 0)}`}  color="text-amber-400" />
           </div>
           <Card gold>
-            <p className="text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-4">Active Affiliate Codes</p>
+            <p className="text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-4">Sample Affiliate Codes</p>
             <div className="space-y-3">
               {affiliates.map(aff => (
                 <div key={aff.code} className="flex items-center gap-4 bg-slate-900/50 rounded-lg px-4 py-3 border border-slate-800/50 flex-wrap">
@@ -199,18 +179,18 @@ export default function RevenueTab({
                   </div>
                   <Badge color="amber">{aff.rate}% commission</Badge>
                   <button
-                    onClick={() => navigator.clipboard?.writeText(`https://renaissance.trade/ref/${aff.code}`)}
+                    onClick={() => navigator.clipboard?.writeText(aff.code)}
                     className="text-[10px] font-mono px-2.5 py-1 rounded border border-slate-700 text-slate-400 hover:border-slate-500 flex items-center gap-1 transition-all">
-                    <Copy className="w-3 h-3" /> Copy Link
+                    <Copy className="w-3 h-3" /> Copy code
                   </button>
                   {aff.pending > 0 && (
                     <button
                       onClick={() => {
                         setAffiliates(p => p.map(a => a.code === aff.code ? { ...a, paid: a.paid + a.pending, pending: 0 } : a));
-                        notify(`$${aff.pending} paid to ${aff.code}.`, 'success');
+                        notify(`$${aff.pending} marked as paid to ${aff.code}. No money moved.`, 'success');
                       }}
                       className="text-[10px] font-mono px-2.5 py-1 rounded border border-emerald-500/40 text-emerald-400 bg-emerald-950/20 hover:bg-emerald-950/40 transition-all">
-                      Pay ${aff.pending}
+                      Mark ${aff.pending} paid
                     </button>
                   )}
                 </div>
@@ -232,7 +212,7 @@ export default function RevenueTab({
       {/* Billing history */}
       {sub === 'billing' && (
         <Card>
-          <p className="text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-3">Invoice Ledger</p>
+          <p className="text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-3">Invoice Ledger (sample invoices)</p>
           <div className="space-y-1">
             {billingHistory.map(inv => (
               <div key={inv.id} className="flex items-center gap-3 text-[10px] font-mono py-2 px-3 rounded bg-slate-900/40 border border-slate-800/30 flex-wrap">
@@ -252,10 +232,10 @@ export default function RevenueTab({
                   <button
                     onClick={() => {
                       setBillingHistory(p => p.map(i => i.id === inv.id ? { ...i, status: 'paid' } : i));
-                      notify(`Invoice ${inv.id} retried — payment successful.`, 'success');
+                      notify(`Invoice ${inv.id} marked as paid. No charge was made.`, 'success');
                     }}
                     className="px-2 py-0.5 rounded border border-blue-500/40 text-blue-400 text-[9px] font-mono hover:bg-blue-950/20 transition-all">
-                    Retry
+                    Mark paid
                   </button>
                 )}
               </div>

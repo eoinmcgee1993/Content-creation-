@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Workflow, Coins, CreditCard, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
 
 import {
-  TIERS, INITIAL_BOTS, INITIAL_GUILD, ASSET_PRICES, TABS, STATIC_IP,
+  TIERS, INITIAL_BOTS, INITIAL_GUILD, ASSET_PRICES, TABS,
   TICK_INTERVAL_MS, MAX_LOT_RANDOM, MIN_LOT_SIZE, PROFIT_FACTOR,
   WIN_RATE_THRESHOLD, LOSS_RATIO, MAX_DAEMON_LOG, MAX_TX_LOG, ORACLE_REPLY_DELAY_MS,
 } from './constants';
@@ -65,17 +65,6 @@ export default function App() {
   // Broker
   const [broker, setBroker]             = useState('Bybit');
   const [connected, setConnected]       = useState(false);
-  const [apiKey, setApiKey]             = useState('');
-  const [apiSecret, setApiSecret]       = useState('');
-  const [mtLogin, setMtLogin]           = useState('');
-  const [mtPass, setMtPass]             = useState('');
-  const [showSec, setShowSec]           = useState(false);
-
-  // Enclave
-  const [keyGen, setKeyGen]             = useState(false);
-  const [pubKey, setPubKey]             = useState('');
-  const [rwOnly, setRwOnly]             = useState(true);
-  const [noWithdraw, setNoWithdraw]     = useState(true);
 
   // VPS
   const [vpsStatus, setVpsStatus]       = useState('RUNNING');
@@ -93,8 +82,8 @@ export default function App() {
   // Oracle
   const [aiPrompt, setAiPrompt]         = useState('');
   const [aiLog, setAiLog]               = useState([
-    { role: 'system',    text: 'Virtuoso Neural Oracle v6.1 — Non-Custodial Multi-Broker Enclaves active.' },
-    { role: 'assistant', text: 'Salutations, Sovereign Strategist. All security barriers are active. How shall we monetize and scale your platform today?' },
+    { role: 'system',    text: 'Scripted demo. Replies match keywords and use the sample data in this dashboard.' },
+    { role: 'assistant', text: 'Salutations, Sovereign Strategist. Ask me about fees, affiliates, plans, inactive members or bots.' },
   ]);
   const [aiThink, setAiThink]           = useState(false);
   const [notif, setNotif]               = useState(null);
@@ -162,20 +151,9 @@ export default function App() {
   }, [aiLog]);
 
   // ── Handlers ───────────────────────────────────────────────────────────────
-  const handleKeyGen = () => {
-    setPubKey('ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQD...EnclaveSovereign24');
-    setKeyGen(true);
-    notify('Asymmetric keypair generated inside secure enclave.', 'success');
-  };
-
-  const handleBrokerConnect = (e) => {
-    e.preventDefault();
-    if (!keyGen)                                { notify('Generate Enclave Key first.', 'warning'); return; }
-    if (!rwOnly || !noWithdraw)                 { notify('Enable security constraints first.', 'warning'); return; }
-    if (broker === 'Exness' && (!mtLogin || !mtPass)) { notify('MT5 credentials required.', 'warning'); return; }
-    if (broker !== 'Exness' && (!apiKey || !apiSecret)) { notify(`${broker} API Key & Secret required.`, 'warning'); return; }
+  const handleBrokerConnect = () => {
     setConnected(true);
-    notify(`${broker} connected — daemon live.`, 'success');
+    notify(`Simulated ${broker} connection started.`, 'success');
   };
 
   const handleTrade = (e) => {
@@ -189,11 +167,11 @@ export default function App() {
     const ts = new Date().toTimeString().split(' ')[0];
     setTx(p => [{
       id: `m${Date.now()}`, time: ts,
-      bot: `Sovereign Desk (${broker}${connected ? ' CLOUD' : ' SIM'})`,
+      bot: `Sovereign Desk (${broker} SIM)`,
       pair: `${tradeAsset}/USDT`, type: tradeSide, amount: size.toFixed(2),
       price: px.toFixed(2), fee: markup.toFixed(2), status: 'FILLED', manual: true,
     }, ...p]);
-    notify(`${tradeSide} ${size} ${tradeAsset} — markup +$${markup} collected.`, 'success');
+    notify(`Simulated ${tradeSide} ${size} ${tradeAsset}. Markup: +$${markup}.`, 'success');
   };
 
   const handleOracle = (e) => {
@@ -211,32 +189,40 @@ export default function App() {
           reply: () => {
             setPerfFee(25);
             setMarkup(0.20);
-            notify('Revenue model optimised.', 'success');
-            return 'Revenue stack optimised: performance share → 25%, spread markup → 0.20%. MRR projection increased by +28.5%. Recommend running an affiliate campaign targeting quant communities.';
+            notify('Fee settings updated.', 'success');
+            return 'I set the performance share to 25% and the spread markup to 0.20%. You can change both in the Revenue Hub.';
           },
         },
         {
           test: ['affiliate', 'referral'],
-          reply: () => 'Your top affiliate code "RENA-ALPHA" has 12 activations generating $588 in earned commission. Consider increasing the affiliate rate to 25% to accelerate viral growth.',
+          reply: () => {
+            const top = affiliates.reduce((a, b) => (b.uses > a.uses ? b : a));
+            return `Your most-used sample code is "${top.code}": ${top.uses} uses, $${top.earned} earned, $${top.pending} pending.`;
+          },
         },
         {
           test: ['tier', 'plan', 'upgrad', 'pric'],
           reply: () => {
             const currentMrr      = guildUsers.reduce((a, u) => a + TIERS[u.tier].price, 0);
-            const masterUpgradeArr = guildUsers.filter(u => u.tier === 'master').length * (499 - 149);
-            return `Current MRR from subscriptions: $${currentMrr.toLocaleString()}. Upgrading all Master members to Sovereign would add $${masterUpgradeArr.toLocaleString()} ARR. Consider an annual plan discount at 2 months free.`;
+            const masterUpgradeMrr = guildUsers.filter(u => u.tier === 'master').length * (499 - 149);
+            return `Sample subscription MRR is $${currentMrr.toLocaleString()}. Moving every Master member to Sovereign would add $${masterUpgradeMrr.toLocaleString()} a month.`;
           },
         },
         {
-          test: ['churn', 'retention'],
-          reply: () => 'Churn risk detected on Pico_Mirandola (inactive, Apprentice tier, last invoice failed). Recommend offering a free week extension and nudging toward Master. Historical churn rate: 8.3% monthly.',
+          test: ['churn', 'retention', 'inactive'],
+          reply: () => {
+            const inactive = guildUsers.filter(u => !u.active).map(u => u.alias);
+            const unpaid   = billingHistory.filter(i => i.status !== 'paid').length;
+            return `Inactive sample members: ${inactive.join(', ') || 'none'}. Unpaid sample invoices: ${unpaid}.`;
+          },
         },
         {
           test: ['bot', 'strateg'],
           reply: () => {
             const active   = bots.filter(b => b.active);
+            if (!active.length) return 'No bots are active.';
             const avgSharpe = (active.reduce((a, b) => a + parseFloat(b.sharpe), 0) / active.length).toFixed(2);
-            return `${active.length} bots live. Combined Sharpe: ${avgSharpe}. Machiavelli Liquidity (Sovereign-only) is your highest-performing retention driver.`;
+            return `${active.length} of ${bots.length} bots are active. Their average sample Sharpe ratio is ${avgSharpe}.`;
           },
         },
       ];
@@ -244,16 +230,16 @@ export default function App() {
       const match = matchers.find(m => m.test.some(k => lp.includes(k)));
       const reply = match
         ? match.reply()
-        : `Platform metrics look strong. ${guildUsers.filter(u => u.active).length} active guild members with combined AUM of $${guildUsers.reduce((a, u) => a + u.balance, 0).toLocaleString()}. Treasury accruing $${treasury.toLocaleString()} in real-time revenue.`;
+        : `I only recognise questions about fees, affiliates, plans, inactive members and bots. The sample treasury is at $${treasury.toLocaleString()}.`;
 
       setAiLog(p => [...p, { role: 'assistant', text: reply }]);
       setAiThink(false);
     }, ORACLE_REPLY_DELAY_MS);
   };
 
-  const withdrawTreasury = () => {
-    if (treasury <= 0) { notify('No accrued balance.', 'warning'); return; }
-    notify(`Disbursing $${treasury.toLocaleString()} USDT to Web3 Settlement Vault.`, 'success');
+  const resetTreasury = () => {
+    if (treasury <= 0) { notify('The sample treasury is already at $0.', 'warning'); return; }
+    notify('Sample treasury reset to $0. No money moved.', 'success');
     setTreasury(0);
   };
 
@@ -261,7 +247,7 @@ export default function App() {
     if (!canAccessBot(id)) { notify('This bot requires a higher plan. Click Upgrade to access it.', 'warning'); return; }
     const bot = bots.find(b => b.id === id);
     setBots(p => p.map(b => b.id === id ? { ...b, active: !b.active } : b));
-    notify(`${bot.name} → ${bot.active ? 'STANDBY' : 'LIVE'}`, 'info');
+    notify(`${bot.name} is now ${bot.active ? 'on standby' : 'live'}.`, 'info');
   };
 
   const upgradeMember = (userId, newTier) => {
@@ -286,8 +272,6 @@ export default function App() {
   // ── Derived metrics ────────────────────────────────────────────────────────
   const mrr       = guildUsers.reduce((a, u) => a + TIERS[u.tier].price, 0);
   const arr       = mrr * 12;
-  const churnRate = 8.3;
-  const ltv       = Math.round((mrr / guildUsers.length) / (churnRate / 100));
   const activeBots = bots.filter(b => b.active).length;
 
   return (
@@ -295,13 +279,17 @@ export default function App() {
       <div className="fixed top-0 left-1/4 w-[500px] h-[500px] bg-amber-500/5 rounded-full blur-[120px] pointer-events-none" />
       <div className="fixed bottom-10 right-10 w-[600px] h-[600px] bg-yellow-600/5 rounded-full blur-[150px] pointer-events-none" />
 
+      <p className="bg-amber-400 text-black text-xs font-semibold text-center px-4 py-2">
+        Demo: every member, balance, trade and payment here is simulated. Nothing connects to a broker or takes money.
+      </p>
+
       {checkoutTier && (
         <CheckoutModal
           tier={checkoutTier}
           onClose={() => setCheckoutTier(null)}
           onSuccess={() => {
             setMyTier(checkoutTier);
-            notify(`Upgraded to ${TIERS[checkoutTier].name} — new bots unlocked!`, 'success');
+            notify(`Demo switched to the ${TIERS[checkoutTier].name} plan.`, 'success');
             setCheckoutTier(null);
           }}
         />
@@ -329,8 +317,9 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <span className="font-serif text-lg md:text-xl font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-[#F3E5AB] via-[#D4AF37] to-[#AA7C11]">RENAISSANCE</span>
                 <span className="text-[9px] uppercase tracking-widest px-1.5 py-0.5 rounded border font-mono border-amber-500/40 text-amber-300 bg-amber-950/30">Sovereign Engine</span>
+                <span className="text-[9px] uppercase tracking-widest px-1.5 py-0.5 rounded font-mono font-bold bg-amber-400 text-black">Demo</span>
               </div>
-              <p className="text-[10px] text-slate-400 font-mono">NON-CUSTODIAL SECURE TRADING & COPY-MARKETPLACE</p>
+              <p className="text-[10px] text-slate-400 font-mono">Copy-trading dashboard, simulated data</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3 md:gap-4 text-xs font-mono">
@@ -389,8 +378,8 @@ export default function App() {
         )}
         {activeTab === 'revenue' && (
           <RevenueTab
-            treasury={treasury} withdrawTreasury={withdrawTreasury}
-            mrr={mrr} arr={arr} churnRate={churnRate} ltv={ltv}
+            treasury={treasury} resetTreasury={resetTreasury}
+            mrr={mrr} arr={arr}
             revenueHistory={revenueHistory} guildUsers={guildUsers}
             perfFeePct={perfFeePct} setPerfFee={setPerfFee}
             markupPct={markupPct} setMarkup={setMarkup}
@@ -405,12 +394,8 @@ export default function App() {
         {activeTab === 'pricing'     && <PricingTab myTier={myTier} setCheckoutTier={setCheckoutTier} />}
         {activeTab === 'integration' && (
           <IntegrationTab
-            keyGen={keyGen} handleKeyGen={handleKeyGen} pubKey={pubKey} staticIP={STATIC_IP}
-            rwOnly={rwOnly} setRwOnly={setRwOnly} noWithdraw={noWithdraw} setNoWithdraw={setNoWithdraw}
             broker={broker} setBroker={setBroker} connected={connected}
-            apiKey={apiKey} setApiKey={setApiKey} apiSecret={apiSecret} setApiSecret={setApiSecret}
-            mtLogin={mtLogin} setMtLogin={setMtLogin} mtPass={mtPass} setMtPass={setMtPass}
-            showSec={showSec} setShowSec={setShowSec} handleBrokerConnect={handleBrokerConnect}
+            handleBrokerConnect={handleBrokerConnect}
           />
         )}
         {activeTab === 'vps' && (
@@ -426,7 +411,7 @@ export default function App() {
             tradeSide={tradeSide} setSide={setSide}
             orderType={orderType} setOT={setOT}
             tradeAmt={tradeAmt} setTrAmt={setTrAmt}
-            markupPct={markupPct} broker={broker} connected={connected}
+            markupPct={markupPct} broker={broker}
             handleTrade={handleTrade} transactions={transactions}
           />
         )}
@@ -442,7 +427,7 @@ export default function App() {
 
       <footer className="border-t border-slate-800/50 py-3 px-6 text-center">
         <p className="text-[9px] text-slate-600 font-mono tracking-widest uppercase">
-          Renaissance Sovereign Engine · {activeBots}/{bots.length} bots active · {guildUsers.filter(u => u.active).length} guild members · MRR ${mrr} · Non-Custodial
+          Renaissance Sovereign Engine · {activeBots}/{bots.length} bots active · {guildUsers.filter(u => u.active).length} guild members · MRR ${mrr} · Simulated data
         </p>
       </footer>
     </div>

@@ -60,13 +60,13 @@ export default function SfumatoTab({
             <Crown className="w-4 h-4 text-purple-400" />
             <span className="text-xs text-purple-300 font-mono">
               {myTier === 'apprentice'
-                ? '2 bots locked. Master plan unlocks 3 bots.'
-                : '2 HFT bots locked. Sovereign plan unlocks all 5.'}
+                ? '4 bots locked. The Master plan unlocks 2 of them.'
+                : '2 bots locked. The Sovereign plan unlocks both.'}
             </span>
           </div>
           <button onClick={() => setCheckoutTier(myTier === 'apprentice' ? 'master' : 'sovereign')}
             className="px-3 py-1.5 rounded text-[11px] font-mono font-bold border border-purple-500/40 text-purple-300 bg-purple-950/30 hover:bg-purple-950/50 transition-all">
-            Upgrade Now →
+            Unlock 2 more bots
           </button>
         </div>
       )}
@@ -104,7 +104,6 @@ export default function SfumatoTab({
           </div>
           <div className="flex items-baseline gap-3 mb-3">
             <span className="text-2xl font-mono font-bold text-white">${ASSET_PRICES[chartAsset].base.toLocaleString()}</span>
-            <Badge color="emerald">+2.14%</Badge>
             <span className="text-xs text-slate-500 font-mono">{ASSET_PRICES[chartAsset].fullName}</span>
           </div>
           <MiniChart assetCode={chartAsset} showGolden={showGoldSpiral} showFibo={showFibo} />
@@ -117,6 +116,7 @@ export default function SfumatoTab({
             <span className="font-semibold text-sm text-slate-100 flex-1">{selBot.name}</span>
             <TierBadge tier={selBot.tier} />
           </div>
+          <p className="text-xs text-slate-300">{selBot.type} · sample results</p>
           <p className="text-[10px] text-slate-400 leading-relaxed">{selBot.description}</p>
           <div className="grid grid-cols-2 gap-2">
             <StatBox label="PnL"      value={`${selBot.pnl >= 0 ? '+' : ''}$${selBot.pnl.toLocaleString()}`} color={selBot.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'} />
@@ -147,7 +147,7 @@ export default function SfumatoTab({
       {/* Live feed */}
       <Card>
         <div className="flex items-center justify-between mb-3">
-          <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Live Transaction Feed</span>
+          <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Simulated Transaction Feed</span>
           <Badge color="emerald">{transactions.length} events</Badge>
         </div>
         <div className="space-y-px max-h-52 overflow-y-auto">

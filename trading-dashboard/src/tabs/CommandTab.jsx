@@ -3,7 +3,7 @@ import Card from '../components/Card';
 
 export default function CommandTab({
   tradeAsset, setTrAsset, tradeSide, setSide, orderType, setOT,
-  tradeAmt, setTrAmt, markupPct, broker, connected, handleTrade, transactions,
+  tradeAmt, setTrAmt, markupPct, broker, handleTrade, transactions,
 }) {
   const lotValue = (parseFloat(tradeAmt) || 0) * ASSET_PRICES[tradeAsset].base;
   const markup   = (lotValue * markupPct / 100).toFixed(2);
@@ -13,7 +13,7 @@ export default function CommandTab({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Order form */}
         <Card gold>
-          <p className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-4">Manual Order Placement</p>
+          <p className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-4">Simulated Order</p>
           <form onSubmit={handleTrade} className="space-y-4">
             <div>
               <label className="text-[10px] text-slate-400 font-mono mb-1 block">Asset</label>
@@ -57,7 +57,7 @@ export default function CommandTab({
 
             <div>
               <label className="text-[10px] text-slate-400 font-mono mb-1 block">
-                Lot Size — ~${lotValue.toLocaleString(undefined, { maximumFractionDigits: 0 })} USDT
+                Lot Size (about ${lotValue.toLocaleString(undefined, { maximumFractionDigits: 0 })} USDT)
               </label>
               <input value={tradeAmt} onChange={e => setTrAmt(e.target.value)}
                 type="number" min="0.01" step="0.01" placeholder="1.00"
@@ -75,7 +75,7 @@ export default function CommandTab({
               </div>
               <div className="flex justify-between text-slate-400">
                 <span>Broker</span>
-                <span>{broker} {connected ? '(LIVE)' : '(SIM)'}</span>
+                <span>{broker} (SIM)</span>
               </div>
             </div>
 
@@ -83,14 +83,14 @@ export default function CommandTab({
               className={`w-full py-3 rounded-lg text-sm font-mono font-bold border transition-all ${tradeSide === 'BUY'
                 ? 'border-emerald-500/50 text-emerald-400 bg-emerald-950/20 hover:bg-emerald-950/40'
                 : 'border-rose-500/50 text-rose-400 bg-rose-950/20 hover:bg-rose-950/40'}`}>
-              Execute {tradeSide} {tradeAmt || '—'} {tradeAsset}
+              Simulate {tradeSide} {tradeAmt || '—'} {tradeAsset}
             </button>
           </form>
         </Card>
 
         {/* Execution history */}
         <Card>
-          <p className="text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-3">Recent Executions</p>
+          <p className="text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-3">Recent Simulated Orders</p>
           <div className="space-y-1.5 max-h-[480px] overflow-y-auto">
             {transactions.slice(0, 15).map(tx => (
               <div key={tx.id} className={`rounded-lg px-3 py-2 text-[10px] font-mono border ${tx.type === 'BUY' ? 'border-emerald-800/30 bg-emerald-950/10' : 'border-rose-800/30 bg-rose-950/10'}`}>

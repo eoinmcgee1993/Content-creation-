@@ -3,10 +3,10 @@ import Card from '../components/Card';
 import Badge from '../components/Badge';
 
 const PROMPT_SUGGESTIONS = [
-  'Optimise monetisation fees',
-  'Analyse churn risk',
-  'Top affiliate performance',
-  'Best tier upsell strategy',
+  'Raise the fee settings',
+  'Which members are inactive?',
+  'Most-used affiliate code',
+  'What would plan upgrades add?',
 ];
 
 export default function OracleTab({ aiLog, aiThink, aiPrompt, setAiPrompt, handleOracle, aiRef }) {
@@ -15,8 +15,8 @@ export default function OracleTab({ aiLog, aiThink, aiPrompt, setAiPrompt, handl
       <Card gold className="flex flex-col" style={{ height: 520 }}>
         <div className="flex items-center gap-2 mb-3">
           <Sparkles className="w-4 h-4 text-[#D4AF37]" />
-          <span className="text-sm font-semibold text-slate-100">Virtuoso Neural Oracle v6.1</span>
-          <Badge color="amber">Revenue AI</Badge>
+          <span className="text-sm font-semibold text-slate-100">Virtuoso Oracle</span>
+          <Badge color="amber">Scripted demo</Badge>
         </div>
 
         <div ref={aiRef} className="flex-1 overflow-y-auto space-y-3 pr-1 mb-3">
@@ -29,7 +29,7 @@ export default function OracleTab({ aiLog, aiThink, aiPrompt, setAiPrompt, handl
                   : 'bg-amber-950/20 border border-[#D4AF37]/20 text-slate-200 mr-8'}`}>
               {msg.role !== 'system' && (
                 <span className={`text-[9px] font-mono font-bold block mb-1 ${msg.role === 'user' ? 'text-slate-400' : 'text-[#D4AF37]'}`}>
-                  {msg.role === 'user' ? 'YOU →' : 'ORACLE →'}
+                  {msg.role === 'user' ? 'YOU' : 'ORACLE'}
                 </span>
               )}
               {msg.text}
@@ -38,8 +38,8 @@ export default function OracleTab({ aiLog, aiThink, aiPrompt, setAiPrompt, handl
 
           {aiThink && (
             <div className="bg-amber-950/10 border border-[#D4AF37]/20 rounded-xl p-3 mr-8">
-              <span className="text-[9px] font-mono font-bold text-[#D4AF37] block mb-1">ORACLE →</span>
-              <span className="text-slate-400 text-xs">Analysing monetization parameters</span>
+              <span className="text-[9px] font-mono font-bold text-[#D4AF37] block mb-1">ORACLE</span>
+              <span className="text-slate-400 text-xs">Checking the sample data</span>
               <span className="inline-flex gap-1 ml-2">
                 {[0, 1, 2].map(i => (
                   <span key={i} className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />
@@ -53,7 +53,7 @@ export default function OracleTab({ aiLog, aiThink, aiPrompt, setAiPrompt, handl
           <input
             value={aiPrompt}
             onChange={e => setAiPrompt(e.target.value)}
-            placeholder="Ask about revenue, churn, affiliates, tier strategy…"
+            placeholder="Ask about fees, affiliates, plans, inactive members or bots"
             className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-xs font-mono text-slate-200 outline-none focus:border-[#D4AF37]/50"
           />
           <button type="submit" disabled={aiThink}
