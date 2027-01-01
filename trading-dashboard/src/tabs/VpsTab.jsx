@@ -20,7 +20,7 @@ export default function VpsTab({
             <span className={`w-3 h-3 rounded-full ${vpsStatus === 'RUNNING' ? 'bg-emerald-400 animate-ping' : 'bg-amber-400'}`} />
             <span className={`text-xl font-bold font-mono ${STATUS_COLOR[vpsStatus]}`}>{vpsStatus}</span>
           </div>
-          <p className="text-[10px] text-slate-500 font-mono mt-1">EU-WEST-1 — London</p>
+          <p className="text-[10px] text-slate-500 font-mono mt-1">Simulated server</p>
           <div className="flex gap-2 mt-3">
             <button onClick={() => setVpsStatus('RUNNING')} className="flex-1 py-1 text-[10px] font-mono border border-emerald-500/40 text-emerald-400 rounded hover:bg-emerald-950/20 transition-all">▶ Run</button>
             <button onClick={() => setVpsStatus('PAUSED')}  className="flex-1 py-1 text-[10px] font-mono border border-amber-500/40  text-amber-400  rounded hover:bg-amber-950/20  transition-all">⏸ Pause</button>

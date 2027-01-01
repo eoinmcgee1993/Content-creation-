@@ -10,11 +10,11 @@ export default function GuildTab({ guildUsers, mrr }) {
         <StatBox label="Total Members" value={guildUsers.length}                                                              color="text-blue-400" />
         <StatBox label="Active Now"    value={guildUsers.filter(u => u.active).length}                                        color="text-emerald-400" />
         <StatBox label="Total AUM"     value={`$${guildUsers.reduce((a, u) => a + u.balance, 0).toLocaleString()}`}           color="text-[#D4AF37]" />
-        <StatBox label="MRR"           value={`$${mrr}`}                                                                      color="text-amber-400" delta={12.4} />
+        <StatBox label="MRR"           value={`$${mrr}`}                                                                      color="text-amber-400" />
       </div>
 
       <Card gold>
-        <p className="text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-4">Guild Member Registry</p>
+        <p className="text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-4">Guild Member Registry (sample members)</p>
         <div className="space-y-3">
           {guildUsers.map(user => (
             <div key={user.id} className={`rounded-xl border p-4 ${user.active ? 'border-[#D4AF37]/20 bg-amber-950/10' : 'border-slate-800/50 bg-slate-900/20'}`}>

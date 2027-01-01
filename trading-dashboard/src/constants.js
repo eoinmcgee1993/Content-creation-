@@ -5,7 +5,6 @@ import {
 } from 'lucide-react';
 
 export const GOLD = '#D4AF37';
-export const STATIC_IP = '18.134.205.14';
 
 // Simulation tuning
 export const TICK_INTERVAL_MS     = 3800;
@@ -32,7 +31,6 @@ export const TIERS = {
       'Galileo Grid bot access',
       'Basic chart with price feed',
       'Manual order placement',
-      'Email support',
     ],
     limits: { maxBots: 1, maxVolume: 100_000, copyTrade: false },
   },
@@ -45,7 +43,6 @@ export const TIERS = {
       'Socratic Delta Neutral + Michelangelo Momentum',
       'Copy-trade marketplace access',
       'Fibonacci / Golden Spiral overlays',
-      'Priority support',
     ],
     limits: { maxBots: 3, maxVolume: 1_000_000, copyTrade: true },
   },
@@ -56,10 +53,7 @@ export const TIERS = {
     features: [
       'Everything in Master',
       'Da Vinci Arbitrage + Machiavelli Liquidity (HFT)',
-      'White-label platform access',
       'Custom fee configuration',
-      'Dedicated VPS daemon slot',
-      'Dedicated account manager',
     ],
     limits: { maxBots: 5, maxVolume: Infinity, copyTrade: true },
   },
@@ -67,37 +61,37 @@ export const TIERS = {
 
 export const INITIAL_BOTS = [
   { id: 'leo',  name: 'Da Vinci Arbitrage',    icon: Cpu,       tier: 'sovereign',
-    type: 'Harmonic Cross-Venue Arbitrage',     efficiency: '98.4%', active: true,
+    type: 'Cross-exchange arbitrage', efficiency: '98.4%', active: true,
     pnl: 4320.50, trades: 142, risk: 'Low',     speed: '4ms',
     sharpe: '3.12', drawdown: '2.4%',  winRate: '88.5%',
     description: 'Exploits high-frequency price discrepancies between Exness spot feeds and Bybit contract orderbooks.' },
   { id: 'socr', name: 'Socratic Delta Neutral', icon: Shield,    tier: 'master',
-    type: 'Philosophical Delta Neutral Hedge',  efficiency: '95.1%', active: true,
+    type: 'Delta-neutral hedging', efficiency: '95.1%', active: true,
     pnl: 2890.10, trades: 84,  risk: 'Medium', speed: '12ms',
     sharpe: '2.84', drawdown: '4.1%',  winRate: '79.2%',
     description: 'Dynamic hedge module combining spot purchases with short-side derivative contracts to harvest funding yields.' },
   { id: 'gali', name: 'Galileo Grid',           icon: Compass,   tier: 'apprentice',
-    type: 'Celestial Grid & Fibonacci Recursion', efficiency: '91.8%', active: false,
+    type: 'Grid trading', efficiency: '91.8%', active: false,
     pnl: -140.20, trades: 210, risk: 'High',   speed: '8ms',
     sharpe: '1.95', drawdown: '12.8%', winRate: '68.4%',
     description: 'Deploys geometric buy/sell levels anchored on high-beta Fibonacci Retracements.' },
   { id: 'mikh', name: 'Michelangelo Momentum',  icon: TrendingUp, tier: 'master',
-    type: 'Fresco Trend & Volume Tracer',       efficiency: '96.2%', active: true,
+    type: 'Trend following', efficiency: '96.2%', active: true,
     pnl: 5810.00, trades: 95,  risk: 'Medium', speed: '10ms',
     sharpe: '2.45', drawdown: '6.5%',  winRate: '74.8%',
     description: 'Tracks exponential moving averages overlaid with volume breakout signatures on major assets.' },
   { id: 'mach', name: 'Machiavelli Liquidity',  icon: Layers,    tier: 'sovereign',
-    type: 'Fortress Market Making',            efficiency: '99.1%', active: true,
+    type: 'Market making', efficiency: '99.1%', active: true,
     pnl: 9450.30, trades: 1024, risk: 'Low',   speed: '2ms',
     sharpe: '4.21', drawdown: '1.1%',  winRate: '94.1%',
     description: 'Asymmetric market-making model engineered to capture rapid spreads during elevated volatility phases.' },
 ];
 
 export const INITIAL_GUILD = [
-  { id: 'u-1', alias: 'Lorenzo_de_Medici', platform: 'Bybit V5 Enclave',   balance: 45000,  botCopied: 'Da Vinci Arbitrage',    totalVolume: 1250000, commissionPaid: 1250, active: true,  tier: 'sovereign',  joinedDaysAgo: 45, referredBy: null,     referralCode: 'LDM-45' },
-  { id: 'u-2', alias: 'Sovereign_Alpha',   platform: 'Exness MT5 Gateway', balance: 18500,  botCopied: 'Machiavelli Liquidity', totalVolume:  480000, commissionPaid:  480, active: true,  tier: 'master',     joinedDaysAgo: 28, referredBy: 'LDM-45', referralCode: 'SA-28'  },
-  { id: 'u-3', alias: 'Pico_Mirandola',    platform: 'Blofin Sandbox',     balance:  8900,  botCopied: 'Galileo Grid',          totalVolume:  110000, commissionPaid:  110, active: false, tier: 'apprentice', joinedDaysAgo: 12, referredBy: 'LDM-45', referralCode: 'PM-12'  },
-  { id: 'u-4', alias: 'Alberti_Quant',     platform: 'Bybit V5 Enclave',   balance: 102400, botCopied: 'Michelangelo Momentum', totalVolume: 3450000, commissionPaid: 3450, active: true,  tier: 'sovereign',  joinedDaysAgo: 61, referredBy: null,     referralCode: 'AQ-61'  },
+  { id: 'u-1', alias: 'Lorenzo_de_Medici', platform: 'Bybit',   balance: 45000,  botCopied: 'Da Vinci Arbitrage',    totalVolume: 1250000, commissionPaid: 1250, active: true,  tier: 'sovereign',  joinedDaysAgo: 45, referredBy: null,     referralCode: 'LDM-45' },
+  { id: 'u-2', alias: 'Sovereign_Alpha',   platform: 'Exness MT5', balance: 18500,  botCopied: 'Machiavelli Liquidity', totalVolume:  480000, commissionPaid:  480, active: true,  tier: 'master',     joinedDaysAgo: 28, referredBy: 'LDM-45', referralCode: 'SA-28'  },
+  { id: 'u-3', alias: 'Pico_Mirandola',    platform: 'Blofin',     balance:  8900,  botCopied: 'Galileo Grid',          totalVolume:  110000, commissionPaid:  110, active: false, tier: 'apprentice', joinedDaysAgo: 12, referredBy: 'LDM-45', referralCode: 'PM-12'  },
+  { id: 'u-4', alias: 'Alberti_Quant',     platform: 'Bybit',   balance: 102400, botCopied: 'Michelangelo Momentum', totalVolume: 3450000, commissionPaid: 3450, active: true,  tier: 'sovereign',  joinedDaysAgo: 61, referredBy: null,     referralCode: 'AQ-61'  },
 ];
 
 export const ASSET_PRICES = {
@@ -115,5 +109,5 @@ export const TABS = [
   { id: 'vps',         label: 'Sovereign VPS',  icon: HardDrive  },
   { id: 'command',     label: 'Command Desk',   icon: Terminal   },
   { id: 'floor',       label: 'Guild Floor',    icon: Users      },
-  { id: 'oracle',      label: 'AI Oracle',      icon: Sparkles   },
+  { id: 'oracle',      label: 'Oracle',         icon: Sparkles   },
 ];
