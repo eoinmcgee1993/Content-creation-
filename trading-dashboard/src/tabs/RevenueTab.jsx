@@ -179,9 +179,9 @@ export default function RevenueTab({
                   </div>
                   <Badge color="amber">{aff.rate}% commission</Badge>
                   <button
-                    onClick={() => navigator.clipboard?.writeText(`https://renaissance.trade/ref/${aff.code}`)}
+                    onClick={() => navigator.clipboard?.writeText(aff.code)}
                     className="text-[10px] font-mono px-2.5 py-1 rounded border border-slate-700 text-slate-400 hover:border-slate-500 flex items-center gap-1 transition-all">
-                    <Copy className="w-3 h-3" /> Copy Link
+                    <Copy className="w-3 h-3" /> Copy code
                   </button>
                   {aff.pending > 0 && (
                     <button
