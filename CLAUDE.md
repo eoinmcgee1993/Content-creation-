@@ -103,6 +103,8 @@ path-filtered to their own directory) — `kdp-compiler/`, `substack-os/`,
   (`mediafetch`) as separate services.
 - `landing/` *also* deploys to Vercel independently, via `api/index.py` +
   root `vercel.json` — two live deploy targets for one app.
+- `trading-dashboard/` is a private demo on the Vercel project
+  `trading-dashboard`, behind Vercel login (see `DEPLOYMENT_GUIDE.md`).
 - The root `netlify.toml` builds and publishes **`trading-dashboard/`**. Any
   other static project connected to a Netlify site that builds from this repo
   (rather than deployed by its own upload/GitHub Action) would be silently

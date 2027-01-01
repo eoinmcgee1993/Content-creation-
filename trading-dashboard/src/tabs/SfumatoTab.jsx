@@ -30,19 +30,16 @@ export default function SfumatoTab({
               className={`text-left rounded-xl border p-3 transition-all relative ${sel
                 ? 'border-[#D4AF37]/50 bg-amber-950/20'
                 : locked
-                  ? 'border-slate-800/40 bg-slate-900/20 opacity-60 hover:opacity-80'
+                  ? 'border-slate-800/40 bg-slate-900/20 opacity-80 hover:opacity-100'
                   : 'border-slate-800/50 bg-black/20 hover:border-slate-700'}`}>
-              {locked && (
-                <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/40">
-                  <div className="text-center">
-                    <Lock className="w-4 h-4 mx-auto mb-1" style={{ color: tierDef.color }} />
-                    <p className="text-[9px] font-mono" style={{ color: tierDef.color }}>{tierDef.name}</p>
-                  </div>
-                </div>
-              )}
               <div className="flex items-center gap-2 mb-2">
                 <Icon className={`w-4 h-4 ${bot.active && !locked ? 'text-[#D4AF37]' : 'text-slate-500'}`} />
                 <span className={`w-1.5 h-1.5 rounded-full ${bot.active && !locked ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`} />
+                {locked && (
+                  <span className="ml-auto flex items-center gap-1 text-[9px] font-mono" style={{ color: tierDef.color }}>
+                    <Lock className="w-3 h-3" />{tierDef.name}
+                  </span>
+                )}
               </div>
               <p className="text-xs font-semibold text-slate-200 leading-tight">{bot.name}</p>
               <p className={`text-xs font-mono font-bold mt-1 ${bot.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
