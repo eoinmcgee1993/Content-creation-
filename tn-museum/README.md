@@ -15,7 +15,8 @@ Inc., and the seven exhibits are invented concepts, not real products.
 ## Controls
 - **Phone:** drag on the left half of the screen to walk (a floating thumbstick
   appears under your thumb). Drag on the right half to look around.
-- **Desktop:** WASD or the arrow keys, and drag with the mouse.
+- **Desktop:** WASD or the arrow keys to walk, and drag with the mouse anywhere
+  to look around.
 - Walk up to a pedestal to open its holographic card. Stay near it for about a
   second to log it. Logging all seven shows a completion message.
 
@@ -40,8 +41,11 @@ Inc., and the seven exhibits are invented concepts, not real products.
 - **Mobile performance:** all input listeners are passive pointer events on a
   `touch-action: none` layer. The frame loop makes no per-frame allocations,
   and the HUD animates only `opacity` and `transform`. Render resolution adapts
-  between 0.75× and 2× device pixels to hold the frame rate. WebGL context loss
-  is handled.
+  between 0.75× and 2× device pixels to hold the frame rate. Each drop in
+  resolution is a test: if the next second is no faster, the frame rate is
+  capped (iOS Low Power Mode, Android battery saver) and the drop is undone, so
+  a capped phone stays sharp instead of going blurry. Frames from a
+  backgrounded tab don't count. WebGL context loss is handled.
 
 ## Run locally
 ```bash
@@ -50,11 +54,16 @@ python3 -m http.server 8000 --directory tn-museum
 ```
 To try it on a phone, serve it on your LAN and open the machine's IP address.
 
+Adding `?debug` to the URL exposes `window.__tn` (camera, exhibits, logged set,
+render scale) for headless checks. Without it, nothing is exposed.
+
 ## Verification so far
 Checked in headless Chromium using SwiftShader (software WebGL2) with mobile
 emulation in portrait and landscape: the shaders compile, there are no console
-errors, touch sticks move and turn the camera, all seven exhibits log, and
-plinth collision holds. SwiftShader runs on the CPU, so it says nothing about
+errors, touch sticks move and turn the camera, all seven exhibits log when walking
+straight down the centre aisle, and plinth collision holds. The resolution
+controller was simulated against a 30 Hz cap, a GPU-bound phone and a cap that
+lifts mid-session. SwiftShader runs on the CPU, so it says nothing about
 frame rate. **The 60 FPS target has not yet been measured on a real phone.**
 The FPS readout in the top-right corner shows it on a real device.
 

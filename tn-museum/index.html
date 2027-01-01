@@ -258,10 +258,10 @@ function wline(a,b,col,w,colB){
   colB=colB||col;
   const len=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]), n=Math.max(1,Math.ceil(len/2.5));
   for(let i=0;i<n;i++){
-    const t0=i/n,t1=(i+1)/n, l=(p,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+    const t0=i/n,t1=(i+1)/n, l=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
     const c0=[col[0]+(colB[0]-col[0])*t0,col[1]+(colB[1]-col[1])*t0,col[2]+(colB[2]-col[2])*t0];
     const c1=[col[0]+(colB[0]-col[0])*t1,col[1]+(colB[1]-col[1])*t1,col[2]+(colB[2]-col[2])*t1];
-    seg(l(a,t0),l(a,t1),0,0,c0,c1,0,w);
+    seg(l(t0),l(t1),0,0,c0,c1,0,w);
   }
 }
 function wpoly(pts,col,w,closed){
@@ -301,7 +301,7 @@ wline([0,H-.6,ZF-.1],[0,H-.6,ZB+.1],scl(K,.8),.035);
 {
   const z=ZB+.06, T=(a,b,c)=>{wline(a,b,c,.07);};
   for(const o of [0,.13]){
-    T([-2.7+o*0,4.7-o,z],[-.7,4.7-o,z],K);
+    T([-2.7,4.7-o,z],[-.7,4.7-o,z],K);
     T([-1.7+o,4.7-o,z],[-1.7+o,2.1,z],K);
     T([.5+o,2.1,z],[.5+o,4.7,z],P);
     T([.5+o,4.7,z],[2.5+o,2.1,z],P);
@@ -682,6 +682,9 @@ function initGL(){
   for(let i=1;i<=NEX;i++) for(let k=0;k<3;k++) pal.set(EX[i].pal[k],(i*3+k)*3);
   for(const k of ['shard','line']){gl.useProgram(progs[k].p);gl.uniform3fv(progs[k].u.uPal,pal);}
   gl.useProgram(progs.floor.p); gl.uniform1i(progs.floor.u.uRefl,0);
+  // static lights: only the exhibit point-light positions change per frame
+  for(const k of ['world','floor']){const u=progs[k].u;gl.useProgram(progs[k].p);
+    gl.uniform4fv(u.uLA,LA);gl.uniform4fv(u.uLB,LB);gl.uniform3fv(u.uLC,LC);gl.uniform3fv(u.uPtC,ptC);}
   mirror={fbo:null,tex:null,rb:null,w:0,h:0};
   return true;
 }
@@ -757,10 +760,12 @@ function idleSticks(){
   if(inp.lookId<0) place(stickR,innerWidth-Math.max(78,innerWidth*.16),innerHeight-Math.max(110,innerHeight*.17));
 }
 touchEl.addEventListener('pointerdown',e=>{
-  if(e.clientX<innerWidth*.5 && inp.moveId<0){
+  const mouse=e.pointerType==='mouse';
+  if(mouse&&e.button!==0) return;
+  if(!mouse && e.clientX<innerWidth*.5 && inp.moveId<0){
     inp.moveId=e.pointerId; inp.bx=e.clientX; inp.by=e.clientY; inp.jx=inp.jy=0;
     place(stickL,inp.bx,inp.by); knobL.style.transform=''; stickL.classList.add('on');
-  } else if(e.clientX>=innerWidth*.5 && inp.lookId<0){
+  } else if((mouse||e.clientX>=innerWidth*.5) && inp.lookId<0){
     inp.lookId=e.pointerId; inp.lx=e.clientX; inp.ly=e.clientY;
     place(stickR,e.clientX,e.clientY); stickR.classList.add('on');
   } else return;
@@ -821,12 +826,14 @@ const LA=new Float32Array(24), LB=new Float32Array(24), LC=new Float32Array(18);
  [[0,H-.6,ZF],[0,H-.6,ZB],K,.4],[[-2.7,3.4,ZB+.2],[2.7,3.4,ZB+.2],[.85,.1,.8],1.6]]
  .forEach(([a,b,c,w],i)=>{LA.set([...a,w],i*4);LB.set([...b,0],i*4);LC.set(c,i*3);});
 ptA.set([0,2.6,ZF-.6,.5],28); ptC.set(G,21);
+for(let i=1;i<=NEX;i++) ptC.set(EX[i].pal[0],(i-1)*3);
 
 let started=false, t=0, last=0, fpsN=0, fpsT=0, winT=0, winN=0, lastDown=-99;
+let thresh=20.5, threshAt=0, ceil=MAXRS, probe=null;   // see adapt()
 function update(dt){
   t+=dt;
   // look (smoothed)
-  const kr=keys.ArrowLeft?1:keys.ArrowRight?-1:0;
+  const kr=!started?0:keys.ArrowLeft?1:keys.ArrowRight?-1:0;
   cam.tYaw+=inp.dYaw+kr*dt*1.9; cam.tPitch=Math.max(-1.2,Math.min(1.2,cam.tPitch+inp.dPitch));
   inp.dYaw=inp.dPitch=0;
   if(!started) cam.tYaw+=dt*.05;
@@ -834,8 +841,10 @@ function update(dt){
   cam.yaw+=(cam.tYaw-cam.yaw)*ks; cam.pitch+=(cam.tPitch-cam.pitch)*ks;
   // move
   let mx=inp.jx, my=-inp.jy;
-  if(keys.KeyW||keys.ArrowUp) my+=1; if(keys.KeyS||keys.ArrowDown) my-=1;
-  if(keys.KeyD) mx+=1; if(keys.KeyA) mx-=1;
+  if(started){
+    if(keys.KeyW||keys.ArrowUp) my+=1; if(keys.KeyS||keys.ArrowDown) my-=1;
+    if(keys.KeyD) mx+=1; if(keys.KeyA) mx-=1;
+  }
   const ml=Math.hypot(mx,my); if(ml>1){mx/=ml;my/=ml;}
   const sy=Math.sin(cam.yaw), cy=Math.cos(cam.yaw), SPD=3.1;
   const tx=(cy*mx-sy*my)*SPD, tz=(-sy*mx-cy*my)*SPD, ka=Math.min(1,dt*9);
@@ -846,7 +855,7 @@ function update(dt){
   let best=0, bd=1e9;
   for(let i=1;i<=NEX;i++){
     const e=EX[i], d=Math.hypot(cam.x-e.x,cam.z-e.z);
-    if(d<(e.hero?4.4:3.1)&&d<bd){best=i;bd=d;}
+    if(d<(e.hero?4.4:3.8)&&d<bd){best=i;bd=d;}
   }
   if(best!==active){active=best;dwell=0;best?showCard(best):hideCard();}
   if(active&&!logged.has(active)&&(dwell+=dt)>.8){
@@ -860,10 +869,9 @@ function update(dt){
     e.yaw+=dt*(.42-.18*e.focus);
     e.y=e.cy+.06*Math.sin(t*1.3+i*1.9);
     // direct writes: no per-frame allocations, so no GC hitches
-    const o=i*4, q=(i-1)*4, c=e.pal[0];
+    const o=i*4, q=(i-1)*4;
     exA[o]=e.x; exA[o+1]=e.y; exA[o+2]=e.z; exA[o+3]=e.yaw; exB[o]=e.focus;
     ptA[q]=e.x; ptA[q+1]=e.y; ptA[q+2]=e.z; ptA[q+3]=(e.hero?1.7:1.15)*(1+.12*Math.sin(t*2.1+i))+e.focus*1.3;
-    ptC[(i-1)*3]=c[0]; ptC[(i-1)*3+1]=c[1]; ptC[(i-1)*3+2]=c[2];
   }
 }
 
@@ -873,8 +881,7 @@ function setFrameUniforms(pr){
   if(u.uVP) gl.uniformMatrix4fv(u.uVP,false,vp);
   if(u.uEx) gl.uniform4fv(u.uEx,exA);
   if(u.uExB) gl.uniform4fv(u.uExB,exB);
-  if(u.uLA){gl.uniform4fv(u.uLA,LA);gl.uniform4fv(u.uLB,LB);gl.uniform3fv(u.uLC,LC);
-            gl.uniform4fv(u.uPt,ptA);gl.uniform3fv(u.uPtC,ptC);}
+  if(u.uPt) gl.uniform4fv(u.uPt,ptA);
 }
 function setPass(pr,ey,m,h){
   const u=pr.u; gl.useProgram(pr.p);
@@ -925,15 +932,30 @@ function frame(now){
   const ms=last?now-last:16.7; last=now;
   const dt=Math.min(.05,ms/1000);
   update(dt); render();
-  // fps readout + adaptive resolution
+  // fps readout + adaptive resolution. A frame over 1 s is a stall (app backgrounded without a
+  // visibilitychange, debugger), not a measure of GPU load, so it must not count.
+  if(ms>1000) return;
   fpsN++; fpsT+=ms; winN++; winT+=ms;
   if(fpsT>=500){fpsEl.textContent=Math.round(fpsN*1000/fpsT)+' FPS';fpsN=fpsT=0;}
-  if(winT>=1000){
-    const avg=winT/winN; winN=winT=0;
-    if(avg>20.5&&rs>MINRS){rs=Math.max(MINRS,rs*.85);lastDown=t;resize();}
-    else if(avg<17.4&&rs<MAXRS&&t-lastDown>5){rs=Math.min(MAXRS,rs*1.08);resize();}
-  }
+  if(winT>=1000){const avg=winT/winN; winN=winT=0; adapt(avg);}
 }
+// Lowering resolution is a probe: if the next window is no faster, the frame rate is capped
+// (iOS Low Power Mode, Android battery saver run rAF at 30 Hz) or CPU-bound, so pixels were
+// not the cost. Undo it and raise the slow threshold to that rate, or the game would ratchet
+// down to MINRS and stay blurry. A level that did help becomes a ceiling, so upscaling stops
+// below it instead of oscillating up-fail-down, with a buffer reallocation every cycle.
+// A raised threshold expires after 20 s: a cap can lift while the GPU is the limit at ~30 fps,
+// which looks the same as the cap from here, so the only way to tell is to probe again.
+function adapt(avg){
+  if(probe){
+    const p=probe; probe=null;
+    if(avg>p.avg*.92){rs=p.rs;ceil=MAXRS;thresh=Math.max(20.5,avg*1.2);threshAt=t;resize();return;}
+  }
+  thresh=t-threshAt>20?20.5:Math.max(20.5,Math.min(thresh,avg*1.25));
+  if(avg>thresh&&rs>MINRS){probe={rs,avg};ceil=rs*.98;rs=Math.max(MINRS,rs*.85);lastDown=t;resize();}
+  else if(avg<thresh*.85&&rs<ceil&&t-lastDown>5){rs=Math.min(ceil,rs*1.08);resize();}
+}
+function resetStats(){last=0;fpsN=fpsT=winN=winT=0;}
 
 /* ======================================================================
    BOOT
@@ -945,9 +967,10 @@ try{
 }catch(ex){console.error(ex);fail('Graphics initialisation failed.');return;}
 resize(); idleSticks();
 addEventListener('resize',()=>{resize();idleSticks();},PASSIVE);
+document.addEventListener('visibilitychange',resetStats,PASSIVE);
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;});
 canvas.addEventListener('webglcontextrestored',()=>{
-  try{initGL();resize();lost=false;last=0;requestAnimationFrame(frame);}catch(ex){console.error(ex);}
+  try{initGL();resize();lost=false;resetStats();requestAnimationFrame(frame);}catch(ex){console.error(ex);}
 });
 $('go').addEventListener('click',()=>{
   started=true; intro.classList.add('off');
@@ -955,7 +978,9 @@ $('go').addEventListener('click',()=>{
   if(de.requestFullscreen&&matchMedia('(pointer:coarse)').matches) de.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
 });
 requestAnimationFrame(frame);
-window.__tn={cam,EX,logged,get rs(){return rs;},stats:{world:NWORLD/3,shards:NSHARD/3,lines:NLINE}};
+// headless-test hook, off unless the URL carries ?debug
+if(new URLSearchParams(location.search).has('debug'))
+  window.__tn={cam,EX,logged,get rs(){return rs;},stats:{world:NWORLD/3,shards:NSHARD/3,lines:NLINE}};
 })();
 </script>
 </body>
